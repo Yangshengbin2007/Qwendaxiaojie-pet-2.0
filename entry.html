@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>记一笔 · 千问大小姐桌宠</title>
+<style>
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;height:100vh;width:100%;overflow:hidden;
+    background:#F6F7FB;color:#1B2032;
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei","微软雅黑",sans-serif;
+    display:flex;flex-direction:column;
+  }
+  #bd{flex:1 1 auto;padding:16px 18px 14px;display:flex;flex-direction:column;justify-content:space-between;}
+  .tip{font-size:12.5px;color:#6E768D;margin-bottom:10px;line-height:1.5;}
+  .tip b{color:#2B3458;}
+  #inp{
+    width:100%;padding:10px 12px;font-size:14px;border:1.5px solid #DCE1EF;border-radius:10px;
+    outline:none;background:#FFFFFF;color:#1B2032;transition:border-color .14s;
+  }
+  #inp:focus{border-color:#4F5BD5;box-shadow:0 0 0 3px rgba(79,91,213,.12);}
+  .ex{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+  .ex i{
+    font-style:normal;font-size:11.5px;background:#FFFFFF;color:#4C5574;
+    border:1px solid #E3E7F2;padding:4px 9px;border-radius:8px;cursor:pointer;
+  }
+  .ex i:hover{background:#EEF0FF;color:#4F5BD5;border-color:#CFD5F5;}
+  .row{display:flex;gap:8px;margin-top:14px;}
+  button{flex:1;padding:9px 0;border:0;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;}
+  #ok{background:#2B3458;color:#fff;}
+  #ok:hover{background:#202744;}
+  #no{background:#FFFFFF;color:#6E768D;border:1px solid #E3E7F2;flex:0 0 78px;}
+  #no:hover{background:#EEF0F6;color:#1B2032;}
+  #msg{font-size:12px;margin-top:8px;min-height:18px;}
+  #msg.err{color:#D94848;}
+  #msg.ok{color:#1E874B;font-weight:500;}
+</style>
+</head>
+<body>
+<div id="bd">
+  <div>
+    <div class="tip">写清<b>花在哪 + 多少钱</b>（也可以直接跟千问说让它记）：</div>
+    <input id="inp" type="text" placeholder="例如：奶茶 22" autocomplete="off" spellcheck="false">
+    <div class="ex" id="ex">
+      <i>奶茶 22</i><i>午饭 35</i><i>打车 25.5</i><i>咖啡 20</i><i>买书 68</i>
+    </div>
+  </div>
+  <div>
+    <div class="row">
+      <button id="ok">记下来</button>
+      <button id="no">取消</button>
+    </div>
+    <div id="msg"></div>
+  </div>
+</div>
+<script>
+'use strict';
+const A = window.petAPI;
+const inp = document.getElementById('inp');
+const msg = document.getElementById('msg');
+let busy = false;
+
+function close() { A.entryCancel(); }
+document.getElementById('no').onclick = close;
+
+async function submit() {
+  const text = inp.value.trim();
+  if (!text) { msg.className = 'err'; msg.textContent = '还没写内容呢。'; inp.focus(); return; }
+  if (busy) return;
+  busy = true;
+  msg.className = ''; msg.textContent = '大小姐正在翻小本子…';
+  try {
+    const r = await A.entrySubmit(text);
+    if (r && r.ok) {
+      msg.className = 'ok';
+      msg.textContent = '已记下：' + r.entry.item + ' ¥' + r.entry.amount + '（' + r.entry.category + '）';
+      inp.value = '';
+      setTimeout(close, 650);
+    } else {
+      msg.className = 'err';
+      msg.textContent = (r && r.error) || '没记上，请检查是否写了金额。';
+      inp.focus();
+      inp.select();
+    }
+  } catch (e) {
+    msg.className = 'err';
+    msg.textContent = '出错：' + e.message;
+  } finally {
+    busy = false;
+  }
+}
+document.getElementById('ok').onclick = submit;
+inp.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); submit(); }
+  else if (e.key === 'Escape') { e.preventDefault(); close(); }
+});
+document.getElementById('ex').addEventListener('click', e => {
+  if (e.target.tagName !== 'I') return;
+  inp.value = e.target.textContent;
+  inp.focus();
+});
+A.onEntryResult(m => {
+  if (m && m.error) { msg.className = 'err'; msg.textContent = m.error; }
+});
+A.entryReady();
+inp.focus();
+</script>
+</body>
+</html>

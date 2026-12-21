@@ -1,0 +1,51 @@
+{
+  "nick": "",
+  "volume": 34,
+  "petCount": 1,
+  "scale": 0.44,
+  "city": "盐湖城",
+  "milkteaMinutes": 60,
+  "offWorkTime": "18:00",
+  "blockReal": true,
+  "blockTimeoutMin": 10,
+  "rainEnabled": true,
+  "rainTime": "17:30",
+  "notifyEnabled": true,
+  "notifyPort": 18620,
+  "rainChanceThreshold": 50,
+  "chat": {
+    "configured": true,
+    "baseUrl": "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
+    "apiKey": "",
+    "model": "qwen3.8-flash"
+  },
+  "comment": {
+    "enabled": false,
+    "interval": 30,
+    "model": ""
+  },
+  "gentle": {
+    "enabled": true,
+    "intervalMin": 25,
+    "idleOnly": false
+  },
+  "companion": {
+    "enabled": true,
+    "morning": true,
+    "waterMin": 90,
+    "coquetMin": 25
+  },
+  "pin": true,
+  "remindPaused": false,
+  "voice": {
+    "enabled": true,
+    "apiKey": "",
+    "voice": "",
+    "model": ""
+  },
+  "autostart": false,
+  "personality": "gentle",
+  "hidden": false,
+  "appRoot": "",
+  "skin": "qianqian"
+}

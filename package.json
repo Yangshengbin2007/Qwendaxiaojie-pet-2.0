@@ -1,0 +1,64 @@
+{
+  "name": "qwen-daisj-desktop-pet",
+  "productName": "千问大小姐桌宠",
+  "version": "1.0.0",
+  "description": "千问大小姐桌宠：傲娇人设的 Windows 桌面宠物（待机呼吸/拖拽抛掷/多只碰撞/送奶茶/记账/下班拦截/雨天递伞/千问聊天）",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/run-tests.cjs",
+    "measure": "node tools/measure-assets.cjs ../qwen_pet_assets assets/daisj/layout.json",
+    "icon": "node tools/make-icon.cjs",
+    "dist": "npm run icon && electron-builder --win",
+    "e2e": "node tools/e2e-test.cjs"
+  },
+  "author": "QwenPet-Delivery",
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "electron": "44.6.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.qwenpet.daisj",
+    "productName": "千问大小姐桌宠",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "*.html",
+      "lib/**/*.cjs",
+      "assets/daisj/**/*",
+      "assets/qianqian/**/*",
+      "tools/pet-ctl.cjs",
+      "LICENSE",
+      "LICENSE-ASSETS.md",
+      "README.md",
+      "!**/*.map"
+    ],
+    "asar": true,
+    "compression": "normal",
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "千问大小姐桌宠",
+      "artifactName": "QwenDaisjPet-${version}-setup.${ext}",
+      "deleteAppDataOnUninstall": false
+    },
+    "portable": {
+      "artifactName": "QwenDaisjPet-${version}-portable.${ext}"
+    }
+  }
+}

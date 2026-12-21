@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>大小姐的小账本 · 千问大小姐桌宠</title>
+<style>
+  :root{
+    --bg:#F6F7FB;
+    --card:#FFFFFF;
+    --ink:#1B2032;
+    --sub:#7A8299;
+    --muted:#A3ABBE;
+    --line:#EAEDF5;
+    --brand:#2B3458;
+    --accent:#4F5BD5;
+    --accent-soft:#EEF0FF;
+    --gold:#C89B3C;
+    --danger:#D94848;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;height:100vh;width:100%;overflow:hidden;
+    background:var(--bg);color:var(--ink);
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei","微软雅黑",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    display:flex;flex-direction:column;
+  }
+
+  /* 顶部栏：纯白克制风，右侧收纳主要操作 */
+  #hd{
+    flex:0 0 auto;
+    background:var(--card);
+    border-bottom:1px solid var(--line);
+    padding:14px 18px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+  }
+  .brand-wrap{display:flex;align-items:center;gap:11px;min-width:0;}
+  .avatar{
+    width:36px;height:36px;border-radius:12px;overflow:hidden;flex:0 0 36px;
+    background:#EEF0F8;border:1px solid #E0E4F0;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .avatar img{width:100%;height:100%;object-fit:cover;display:block;}
+  .ttl-box{min-width:0;}
+  .ttl-row{display:flex;align-items:center;gap:8px;}
+  .name{font-size:15px;font-weight:700;color:var(--ink);letter-spacing:-.2px;white-space:nowrap;}
+  #cnt{
+    font-size:11px;font-weight:600;color:var(--sub);
+    background:#F1F3F9;padding:2px 8px;border-radius:999px;white-space:nowrap;
+  }
+  .sub{font-size:11.5px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+  .hd-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto;}
+  button{font-family:inherit;cursor:pointer;border:0;outline:none;transition:all .14s ease;}
+  #add{
+    background:var(--brand);color:#fff;font-size:12.5px;font-weight:600;
+    padding:8px 14px;border-radius:10px;white-space:nowrap;
+    box-shadow:0 2px 8px rgba(43,52,88,.18);
+  }
+  #add:hover{background:#202744;transform:translateY(-1px);}
+  #reload{
+    background:#F3F5FA;color:var(--sub);font-size:12.5px;font-weight:600;
+    padding:8px 11px;border-radius:10px;border:1px solid var(--line);white-space:nowrap;
+  }
+  #reload:hover{background:#E9EDF7;color:var(--ink);}
+
+  /* 主体容器：严格纵向流式，绝不重叠 */
+  #main{
+    flex:1 1 auto;min-height:0;
+    display:flex;flex-direction:column;
+    padding:14px 18px 16px;gap:12px;
+  }
+
+  /* 汇总卡片：单卡三栏，克制高级 */
+  #sum{
+    flex:0 0 auto;
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:14px 8px;
+    display:grid;grid-template-columns:repeat(3,1fr);
+    box-shadow:0 4px 16px rgba(27,32,50,.04);
+  }
+  .stat{padding:2px 14px;position:relative;}
+  .stat:not(:last-child)::after{
+    content:"";position:absolute;right:0;top:16%;bottom:16%;width:1px;background:var(--line);
+  }
+  .stat .lb{font-size:11.5px;color:var(--sub);font-weight:500;}
+  .stat .vv{
+    margin-top:6px;font-size:22px;font-weight:800;color:var(--ink);
+    font-variant-numeric:tabular-nums;letter-spacing:-.4px;white-space:nowrap;
+  }
+  .stat.primary .vv{color:var(--accent);}
+  .stat .vv small{font-size:12px;font-weight:500;color:var(--muted);margin-left:3px;}
+
+  /* 千问联动提示条 */
+  #qwenTip{
+    flex:0 0 auto;
+    background:#F0F2FA;border:1px solid #E3E7F5;border-radius:11px;
+    padding:9px 13px;font-size:12px;color:#4C5574;line-height:1.45;
+    display:flex;align-items:center;gap:8px;
+  }
+  #qwenTip .dot{
+    width:7px;height:7px;border-radius:50%;background:var(--accent);flex:0 0 7px;
+    box-shadow:0 0 0 3px rgba(79,91,213,.15);
+  }
+  #qwenTip b{color:var(--brand);font-weight:600;}
+
+  /* 列表头部 */
+  #listHd{
+    flex:0 0 auto;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:2px 2px 0;
+  }
+  #day{font-size:12px;font-weight:600;color:var(--sub);}
+  .list-hint{font-size:11px;color:var(--muted);}
+
+  /* 可滚动账单区 */
+  #list{
+    flex:1 1 auto;min-height:0;overflow-y:auto;
+    padding-right:2px;
+  }
+  #list::-webkit-scrollbar{width:5px;}
+  #list::-webkit-scrollbar-thumb{background:#D8DDE9;border-radius:999px;}
+
+  #rows{display:flex;flex-direction:column;gap:8px;}
+  .row-item{
+    background:var(--card);border:1px solid var(--line);border-radius:13px;
+    padding:11px 14px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    transition:border-color .14s ease, box-shadow .14s ease;
+  }
+  .row-item:hover{border-color:#D5DCF0;box-shadow:0 4px 12px rgba(27,32,50,.04);}
+  .row-left{display:flex;align-items:center;gap:11px;min-width:0;flex:1;}
+  .cat-dot{
+    width:34px;height:34px;border-radius:10px;flex:0 0 34px;
+    background:var(--accent-soft);color:var(--accent);
+    display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700;
+  }
+  .meta{min-width:0;flex:1;}
+  .item-name{
+    font-size:14px;font-weight:600;color:var(--ink);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .item-sub{
+    margin-top:3px;display:flex;align-items:center;gap:8px;
+    font-size:11.5px;color:var(--muted);white-space:nowrap;
+  }
+  .tag{
+    display:inline-block;font-size:10.5px;font-weight:600;
+    background:#F2F4FA;color:#57607E;padding:1px 7px;border-radius:6px;
+  }
+  .row-right{display:flex;align-items:center;gap:10px;flex:0 0 auto;}
+  .am{
+    font-size:15.5px;font-weight:700;color:var(--ink);
+    font-variant-numeric:tabular-nums;white-space:nowrap;
+  }
+  .del{
+    background:transparent;color:var(--muted);border:1px solid transparent;
+    border-radius:7px;padding:4px 8px;font-size:11.5px;white-space:nowrap;
+  }
+  .row-item:hover .del{color:#8E96AB;border-color:var(--line);background:#FAFBFD;}
+  .del:hover{color:var(--danger)!important;border-color:#F5C6C6!important;background:#FFF5F5!important;}
+  .del.armed{color:#fff!important;background:var(--danger)!important;border-color:var(--danger)!important;}
+
+  #empty{
+    background:var(--card);border:1px dashed #D7DCEB;border-radius:14px;
+    text-align:center;color:var(--sub);font-size:13px;
+    padding:42px 20px;line-height:1.9;
+  }
+</style>
+</head>
+<body>
+<div id="hd">
+  <div class="brand-wrap">
+    <div class="avatar"><img src="assets/daisj/tray.png" alt="" onerror="this.style.display='none'"></div>
+    <div class="ttl-box">
+      <div class="ttl-row">
+        <span class="name">大小姐的小账本</span>
+        <span id="cnt">共 0 笔</span>
+      </div>
+      <div class="sub">本机私密存储 · 与千问工作助理实时同步</div>
+    </div>
+  </div>
+  <div class="hd-actions">
+    <button id="reload">刷新</button>
+    <button id="add">＋ 记一笔</button>
+  </div>
+</div>
+
+<div id="main">
+  <div id="sum">
+    <div class="stat primary"><div class="lb">今天合计</div><div class="vv" id="today">0<small>元</small></div></div>
+    <div class="stat"><div class="lb">本月合计</div><div class="vv" id="month">0<small>元</small></div></div>
+    <div class="stat"><div class="lb">今天笔数</div><div class="vv" id="tcnt">0<small>笔</small></div></div>
+  </div>
+
+  <div id="qwenTip">
+    <span class="dot"></span>
+    <span>在千问里说<b>「帮我记一笔奶茶 22 元」</b>，大小姐会同步记到这里并吐槽</span>
+  </div>
+
+  <div id="listHd">
+    <div id="day">最近记录</div>
+    <span class="list-hint">悬停单条可删除</span>
+  </div>
+
+  <div id="list">
+    <div id="rows"></div>
+    <div id="empty" style="display:none">还没有记账记录。<br>可以直接跟千问说「记一笔 奶茶 22」，或点右上角「记一笔」。</div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const A = window.petAPI;
+const $ = id => document.getElementById(id);
+
+function money(n) {
+  const v = Number(n) || 0;
+  return Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100);
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function shortDate(dateStr, ts) {
+  const d = new Date(ts);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const md = String(dateStr || '').replace(/^\d{4}-/, '');
+  return (md ? md + ' ' : '') + hh + ':' + mm;
+}
+
+const CAT_COLORS = {
+  '饮品': ['#EEF0FF', '#4F5BD5'],
+  '餐饮': ['#FFF4E8', '#C66B1F'],
+  '交通': ['#EBF7F4', '#1F7A68'],
+  '购物': ['#FDF0F5', '#B93E6E'],
+  '娱乐': ['#F3EFFC', '#6B4FC7'],
+  '学习': ['#EDF5FF', '#2B6CB0']
+};
+
+let rows = [];
+
+async function refresh() {
+  const [sum, list] = await Promise.all([A.ledgerSummary(), A.ledgerList()]);
+  rows = list.entries || [];
+  $('today').innerHTML = money(sum.today) + '<small>元</small>';
+  $('month').innerHTML = money(sum.month) + '<small>元</small>';
+  $('tcnt').innerHTML = (sum.todayCount || 0) + '<small>笔</small>';
+  $('cnt').textContent = '共 ' + rows.length + ' 笔';
+  $('day').textContent = sum.todayStr + ' · 今日已花 ' + money(sum.today) + ' 元';
+
+  if (!rows.length) {
+    $('rows').innerHTML = '';
+    $('rows').style.display = 'none';
+    $('empty').style.display = 'block';
+    return;
+  }
+  $('empty').style.display = 'none';
+  $('rows').style.display = 'flex';
+  $('rows').innerHTML = rows.map(r => {
+    const c = CAT_COLORS[r.category] || ['#F1F3F9', '#57607E'];
+    const ch = String(r.category || '账').slice(0, 1);
+    return (
+      '<div class="row-item" data-id="' + esc(r.id) + '">' +
+        '<div class="row-left">' +
+          '<div class="cat-dot" style="background:' + c[0] + ';color:' + c[1] + '">' + esc(ch) + '</div>' +
+          '<div class="meta">' +
+            '<div class="item-name">' + esc(r.item) + '</div>' +
+            '<div class="item-sub">' +
+              '<span class="tag">' + esc(r.category) + '</span>' +
+              '<span>' + esc(shortDate(r.date, r.ts)) + '</span>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="row-right">' +
+          '<span class="am">-¥' + money(r.amount) + '</span>' +
+          '<button class="del" data-del="' + esc(r.id) + '">删</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }).join('');
+}
+
+$('rows').addEventListener('click', async e => {
+  const btn = e.target.closest('[data-del]');
+  if (!btn) return;
+  const id = btn.getAttribute('data-del');
+  if (btn.dataset.armed !== '1') {
+    btn.dataset.armed = '1';
+    btn.classList.add('armed');
+    btn.textContent = '确认?';
+    setTimeout(() => {
+      if (btn.isConnected) { btn.dataset.armed = '0'; btn.classList.remove('armed'); btn.textContent = '删'; }
+    }, 3000);
+    return;
+  }
+  btn.disabled = true;
+  const r = await A.ledgerRemove(id);
+  if (!r.ok) { btn.disabled = false; btn.classList.remove('armed'); btn.textContent = '删'; alert(r.error || '删除失败'); return; }
+  refresh();
+});
+
+$('add').onclick = () => A.openEntry();
+$('reload').onclick = refresh;
+A.onLedgerChanged(() => refresh());
+refresh();
+</script>
+</body>
+</html>

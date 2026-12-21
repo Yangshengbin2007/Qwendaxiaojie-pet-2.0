@@ -1,0 +1,186 @@
+{
+ "character_height_px": 480,
+ "clips": {
+  "idle_to_milktea": {
+   "folder": "idle_to_milktea",
+   "frames": 60,
+   "fps": 12,
+   "width": 570,
+   "height": 745,
+   "anchor_bottom_center": [
+    283,
+    730
+   ]
+  },
+  "run_loop": {
+   "folder": "run_loop",
+   "frames": 16,
+   "fps": 30,
+   "width": 574,
+   "height": 747,
+   "anchor_bottom_center": [
+    268,
+    738
+   ]
+  },
+  "overtime_block": {
+   "folder": "overtime_block",
+   "frames": 60,
+   "fps": 12,
+   "width": 701,
+   "height": 739,
+   "anchor_bottom_center": [
+    352,
+    733
+   ]
+  },
+  "bookkeeping": {
+   "folder": "bookkeeping",
+   "frames": 60,
+   "fps": 12,
+   "width": 540,
+   "height": 740,
+   "anchor_bottom_center": [
+    270,
+    735
+   ]
+  },
+  "umbrella": {
+   "folder": "umbrella",
+   "frames": 60,
+   "fps": 12,
+   "width": 640,
+   "height": 735,
+   "anchor_bottom_center": [
+    363,
+    729
+   ]
+  },
+  "idle_fan": {
+   "folder": "idle_fan",
+   "frames": 60,
+   "fps": 12,
+   "width": 599,
+   "height": 734,
+   "anchor_bottom_center": [
+    300,
+    728
+   ]
+  },
+  "idle_holdtea": {
+   "folder": "idle_holdtea",
+   "frames": 60,
+   "fps": 12,
+   "width": 608,
+   "height": 732,
+   "anchor_bottom_center": [
+    300,
+    726
+   ]
+  },
+  "idle_sip": {
+   "folder": "idle_sip",
+   "frames": 60,
+   "fps": 12,
+   "width": 611,
+   "height": 731,
+   "anchor_bottom_center": [
+    303,
+    726
+   ]
+  },
+  "task_done": {
+   "folder": "task_done",
+   "frames": 61,
+   "fps": 12,
+   "width": 666,
+   "height": 838,
+   "anchor_bottom_center": [
+    336,
+    832
+   ]
+  },
+  "task_help": {
+   "folder": "task_help",
+   "frames": 60,
+   "fps": 12,
+   "width": 556,
+   "height": 731,
+   "anchor_bottom_center": [
+    277,
+    726
+   ]
+  },
+  "perch_sit": {
+   "folder": "perch_sit",
+   "frames": 60,
+   "fps": 12,
+   "width": 720,
+   "height": 720,
+   "anchor_bottom_center": [
+    360,
+    714
+   ]
+  },
+  "perch_cat": {
+   "folder": "perch_cat",
+   "frames": 60,
+   "fps": 12,
+   "width": 720,
+   "height": 720,
+   "anchor_bottom_center": [
+    360,
+    714
+   ]
+  },
+  "perch_hang": {
+   "folder": "perch_hang",
+   "frames": 60,
+   "fps": 12,
+   "width": 720,
+   "height": 720,
+   "anchor_bottom_center": [
+    360,
+    714
+   ]
+  }
+ },
+ "images": {
+  "idle": {
+   "file": "images/idle.png",
+   "size": [
+    528,
+    724
+   ]
+  },
+  "milktea": {
+   "file": "images/milktea.png",
+   "size": [
+    544,
+    723
+   ]
+  },
+  "bookkeeping": {
+   "file": "images/bookkeeping.png",
+   "size": [
+    522,
+    723
+   ]
+  },
+  "block_pose": {
+   "file": "images/block_pose.png",
+   "size": [
+    666,
+    723
+   ]
+  },
+  "umbrella": {
+   "file": "images/umbrella.png",
+   "size": [
+    522,
+    723
+   ]
+  }
+ },
+ "audio": {}
+}

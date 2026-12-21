@@ -1,0 +1,985 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>千问大小姐桌宠 · 设置</title>
+<style>
+  :root{
+    --bg:#F6F7FB;
+    --card:#FFFFFF;
+    --ink:#1B2032;
+    --sub:#6E768D;
+    --muted:#9AA2B8;
+    --line:#EAEDF5;
+    --brand:#2B3458;
+    --accent:#4F5BD5;
+    --accent-soft:#EEF0FF;
+    --danger:#D94848;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;height:100vh;width:100%;overflow:hidden;
+    background:var(--bg);color:var(--ink);
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei","微软雅黑",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    display:flex;flex-direction:column;
+  }
+
+  /* 顶部栏：纯白克制，带大小姐头像 */
+  header{
+    flex:0 0 auto;background:var(--card);border-bottom:1px solid var(--line);
+    padding:13px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px;
+  }
+  .hd-left{display:flex;align-items:center;gap:10px;}
+  .avatar{
+    width:32px;height:32px;border-radius:10px;overflow:hidden;flex:0 0 32px;
+    background:#EEF0F8;border:1px solid #E0E4F0;display:flex;align-items:center;justify-content:center;
+  }
+  .avatar img{width:100%;height:100%;object-fit:cover;display:block;}
+  .hd-title{font-size:15px;font-weight:700;color:var(--ink);letter-spacing:-.2px;}
+  header .st{
+    font-size:11.5px;font-weight:600;color:var(--accent);
+    background:var(--accent-soft);padding:4px 10px;border-radius:999px;white-space:nowrap;
+  }
+
+  /* 分段胶囊导航 */
+  .nav-wrap{
+    flex:0 0 auto;background:var(--card);padding:10px 18px 12px;border-bottom:1px solid var(--line);
+  }
+  nav{
+    display:grid;grid-template-columns:repeat(4,1fr);gap:4px;
+    background:#EEF1F7;padding:4px;border-radius:12px;
+  }
+  nav button{
+    border:0;background:transparent;padding:7px 0;cursor:pointer;border-radius:9px;
+    font-size:12.5px;font-weight:600;color:var(--sub);font-family:inherit;
+    transition:all .15s ease;
+  }
+  nav button:hover{color:var(--ink);}
+  nav button.on{
+    background:var(--card);color:var(--ink);
+    box-shadow:0 2px 6px rgba(27,32,50,.08);
+  }
+
+  /* 中间滚动内容区 */
+  #content{
+    flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 18px 18px;
+  }
+  #content::-webkit-scrollbar{width:5px;}
+  #content::-webkit-scrollbar-thumb{background:#D8DDE9;border-radius:999px;}
+
+  section{display:none;}
+  section.on{display:flex;flex-direction:column;gap:12px;}
+
+  .panel-card{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:14px 16px;box-shadow:0 3px 12px rgba(27,32,50,.03);
+  }
+  h3{
+    font-size:12.5px;font-weight:700;color:var(--sub);margin:0 0 11px;
+    letter-spacing:.3px;display:flex;align-items:center;gap:6px;
+  }
+  .row{display:flex;align-items:center;gap:10px;margin:9px 0;font-size:13px;}
+  .row:last-child{margin-bottom:0;}
+  .row label{width:84px;color:var(--sub);font-size:12.5px;font-weight:500;flex-shrink:0;}
+  .row .fill{flex:1;}
+
+  input[type=text],input[type=password],input[type=time],input[type=number],select{
+    flex:1;min-width:0;padding:8px 11px;border:1.5px solid #DFE4F0;border-radius:10px;
+    font-size:13px;font-family:inherit;background:#FAFBFD;color:var(--ink);
+    transition:all .14s ease;
+  }
+  input[type=text]:focus,input[type=password]:focus,input[type=time]:focus,input[type=number]:focus{
+    outline:none;background:#fff;border-color:var(--accent);
+    box-shadow:0 0 0 3px rgba(79,91,213,.12);
+  }
+  input[type=range]{flex:1;accent-color:var(--accent);cursor:pointer;}
+  input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);cursor:pointer;}
+
+  button.act{
+    background:var(--brand);color:#fff;border:0;border-radius:10px;padding:8px 15px;
+    cursor:pointer;font-size:12.5px;font-weight:600;font-family:inherit;white-space:nowrap;
+    box-shadow:0 2px 8px rgba(43,52,88,.16);transition:all .14s ease;
+  }
+  button.act:hover{background:#202744;transform:translateY(-1px);}
+  button.act2{
+    background:#F3F5FA;color:var(--ink);border:1px solid #E2E6F0;border-radius:10px;
+    padding:8px 14px;cursor:pointer;font-size:12.5px;font-weight:600;font-family:inherit;
+    white-space:nowrap;transition:all .14s ease;
+  }
+  button.act2:hover{background:#E8ECF6;}
+  button:disabled{opacity:.55;cursor:not-allowed;}
+
+  .err{
+    color:#B83227;background:#FFF3F2;border:1px solid #FAD2CE;border-radius:10px;
+    padding:9px 12px;font-size:12px;margin:8px 0;line-height:1.6;
+  }
+  .ok{
+    color:#1E7A44;background:#EFFAF3;border:1px solid #C6EBD4;border-radius:10px;
+    padding:9px 12px;font-size:12px;margin:8px 0;line-height:1.6;
+  }
+  .card{
+    background:#F8F9FD;border:1px solid #E6EBF5;border-radius:12px;
+    padding:11px 13px;margin:0;font-size:12px;color:#4E5670;line-height:1.7;
+  }
+  .card b{color:var(--ink);}
+  .card code{
+    background:#ECEFF8;color:#39448C;padding:1px 6px;border-radius:5px;
+    font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;
+  }
+  .hint{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.55;}
+  .val{
+    font-size:12.5px;font-weight:700;color:var(--accent);width:48px;text-align:right;
+    font-variant-numeric:tabular-nums;
+  }
+  .keybox{flex:1;display:flex;gap:8px;min-width:0;}
+
+  /* 任务页 */
+  #taskout{
+    min-height:180px;max-height:420px;overflow:auto;background:#FFFFFF;border:1px solid var(--line);
+    border-radius:12px;padding:12px 14px;font-size:12.5px;line-height:1.72;color:#333B54;
+    white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  #taskout.empty{color:var(--muted);font-family:inherit;white-space:normal;}
+  .task-list{font-size:11.5px;color:var(--sub);line-height:1.8;}
+  .task-list b{color:var(--ink);font-weight:600;}
+  textarea#tkctx{
+    flex:1;min-height:92px;resize:vertical;background:var(--card);border:1px solid var(--line);
+    border-radius:10px;padding:8px 11px;font-size:12.5px;color:var(--ink);font-family:inherit;line-height:1.6;
+  }
+  textarea#tkctx:focus{outline:none;border-color:var(--brand);background:#fff;}
+  select#tkkind{
+    background:var(--card);border:1px solid var(--line);border-radius:9px;padding:6px 9px;
+    font-size:12.5px;color:var(--ink);font-family:inherit;
+  }
+
+  /* 画面发白自救条 */
+  #rescue{
+    display:none;position:fixed;left:50%;top:52px;transform:translateX(-50%);z-index:120;
+    background:#FFF8E8;border:1px solid #F0D9A8;border-radius:11px;padding:8px 12px;
+    font-size:12px;color:#6B5320;box-shadow:0 8px 22px rgba(27,32,50,.14);align-items:center;gap:9px;max-width:92%;
+  }
+  #rescue.on{display:flex;}
+  #rescue button{
+    background:#fff;border:1px solid #E3CFA0;border-radius:8px;padding:3px 10px;font-size:11.5px;
+    color:#6B5320;cursor:pointer;font-family:inherit;
+  }
+  #rescue button:hover{background:#FFFDF6;}
+
+  #chatlog{
+    flex:1 1 auto;min-height:290px;max-height:360px;overflow-y:auto;background:var(--card);border:1px solid var(--line);
+    border-radius:14px;padding:14px 16px;font-size:13px;line-height:1.7;
+  }
+  #chatlog .u{color:var(--accent);margin:7px 0;}
+  #chatlog .a{color:var(--ink);margin:7px 0;}
+  #chatlog .sys{color:var(--muted);font-size:11.5px;margin:6px 0;font-style:italic;}
+  .chat-bar{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 13px;
+    font-size:12.5px;color:var(--sub);
+  }
+  .chat-bar .left{display:flex;align-items:center;gap:8px;}
+  .chat-bar .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);}
+  #cfgDrawer{display:none;}
+  #cfgDrawer.open{display:block;}
+
+  footer{
+    flex:0 0 auto;padding:9px 18px;font-size:11px;color:var(--muted);line-height:1.55;
+    border-top:1px solid var(--line);background:var(--card);
+  }
+  footer code{background:#F1F3F9;color:#57607E;padding:0 5px;border-radius:4px;font-size:10.5px;}
+  .kbd{
+    display:inline-block;background:#fff;border:1px solid #D9DFEE;border-bottom-width:2px;
+    border-radius:5px;padding:0 6px;font-size:11px;color:var(--brand);font-weight:600;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="hd-left">
+    <div class="avatar"><img src="assets/daisj/tray.png" alt="" onerror="this.style.display='none'"></div>
+    <span class="hd-title">千问大小姐桌宠</span>
+  </div>
+  <span class="st" id="hstatus">在线</span>
+</header>
+
+<div class="nav-wrap">
+  <nav>
+    <button data-t="tab-pet" class="on">大小姐</button>
+    <button data-t="tab-feat">功能</button>
+    <button data-t="tab-weather">天气</button>
+    <button data-t="tab-chat">聊天</button>
+    <button data-t="tab-task">任务</button>
+    <button data-t="tab-note">记事</button>
+  </nav>
+</div>
+
+<div id="rescue">
+  <span>看着发白或没内容？</span>
+  <button id="rsrepaint">刷新画面</button>
+  <button id="rsreload">重新载入</button>
+  <button id="rsclose" style="border-color:#E8CFCF;color:#9B4A3F">知道了</button>
+</div>
+
+<div id="content">
+<!-- ================= 大小姐（基础设置） ================= -->
+<section id="tab-pet" class="on">
+  <div class="panel-card">
+    <h3>称呼与外观</h3>
+    <div class="hint">所有台词与聊天里的称呼都会跟着变。</div>
+
+    <div class="row"><label>桌宠大小</label>
+      <input id="scale" type="range" min="20" max="150" step="1">
+      <span class="val" id="scaleVal">50%</span></div>
+    <div class="hint">严格等比缩放，帽子与腰间千问标志不会变形；在她身上滚滚轮也能实时调。</div>
+
+    <div class="row"><label>同屏数量</label><input type="range" id="count" min="1" max="6" step="1">
+      <span class="val" id="cntval">1 只</span></div>
+
+    <div class="row"><label>语音音量</label><input type="range" id="volume" min="0" max="100" step="1">
+      <span class="val" id="volval">100</span></div>
+  </div>
+
+  <div class="panel-card">
+    <h3>常用窗口</h3>
+    <div class="row">
+      <button class="act" id="ledgerbtn">查看账本</button>
+      <button class="act2" id="resetbtn">重置位置</button>
+      <button class="act2" id="hidebtn">隐藏桌宠</button>
+    </div>
+    <div class="row">
+      <button class="act2" id="petrefresh">刷新桌宠画面</button>
+      <button class="act2" id="panelrefresh">刷新本窗口</button>
+      <span class="fill hint" style="margin-top:0">哪个窗口看着发白、没内容，就点对应按钮，不用重启。</span>
+    </div>
+    <div class="row"><label>总在最前</label><input type="checkbox" id="pin">
+      <span class="fill hint">开启后她始终压在最大化窗口之上，鼠标一靠近就自动浮回，点得到也拖得动。关掉后她可能被别的窗口盖住。</span></div>
+    <div class="row"><label>开机自启</label><input type="checkbox" id="autostart">
+      <span class="fill hint">开启后电脑一开机她就自动出现在桌面上，不用手动去点。</span></div>
+  </div>
+
+  <div class="card">
+    <b>日常互动</b><br>
+    · 轻点她 = 随机冒一句大小姐口吻的话<br>
+    · 按住拖动 = 拖着走；快速甩出松手 = 弹跳回弹<br>
+    · 右键 = 账本、聊天、查天气、调大小、同屏数量与设置
+  </div>
+</section>
+
+<!-- ================= 功能（送奶茶 / 下班拦截 / 下雨递伞） ================= -->
+<section id="tab-feat">
+  <div class="panel-card">
+    <h3>定时送奶茶</h3>
+    <div class="row"><label>间隔（分钟）</label><input type="number" id="milktea" min="1" max="1440" step="1">
+      <button class="act2" id="milkteatest">现在送一杯</button></div>
+    <div class="hint">到点自动播放递奶茶动作与台词语音，提醒休息。</div>
+  </div>
+
+  <div class="panel-card">
+    <h3>下班拦截</h3>
+    <div class="row"><label>下班时间</label><input type="time" id="offwork"></div>
+    <div class="row"><label>真的挡住</label><input type="checkbox" id="blockreal">
+      <span class="fill hint">开启后会挡住前台操作，硬点屏幕她会抱怨；关闭则只播动画。</span></div>
+    <div class="row"><label>自动解除</label><input type="number" id="blocktimeout" min="1" max="180" step="1">
+      <span class="val">分钟</span></div>
+    <div class="row">
+      <button class="act" id="blocktest">立即演示拦截</button>
+      <button class="act2" id="blockrelease">立即放行</button>
+    </div>
+    <div class="hint">放行方式：<span class="kbd">轻点她一下</span> · <span class="kbd">Esc</span> · 超时自动解除。</div>
+  </div>
+
+  <div class="panel-card">
+    <h3>下雨递伞</h3>
+    <div class="row"><label>启用提醒</label><input type="checkbox" id="rainon"></div>
+    <div class="row"><label>检查时刻</label><input type="time" id="raintime"></div>
+    <div class="row">
+      <button class="act2" id="raintest">立即查明天天气</button>
+      <span class="fill hint">每天定时查明天天气，有雨才递伞提醒（来源 wttr.in）。</span>
+    </div>
+  </div>
+
+  <div class="panel-card">
+    <h3>千问本机联动 &amp; 记账</h3>
+    <div class="row">
+      <button class="act" id="entrybtn">记一笔</button>
+      <button class="act2" id="ledgerbtn2">查看账本</button>
+      <button class="act2" id="taskdonebtn">完成提醒</button>
+      <button class="act2" id="taskhelpbtn">求助提醒</button>
+    </div>
+    <div class="card" style="margin-top:10px">
+      本机联动口（仅监听本机）：<code>http://127.0.0.1:18620</code><br>
+      账本路径：<code id="ledgerfile">（读取中…）</code>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 天气 ================= -->
+<section id="tab-weather">
+  <div class="panel-card">
+    <h3>所在城市</h3>
+    <div class="row"><label>城市</label><input type="text" id="city" placeholder="成都">
+      <button class="act" id="citysave">保存</button></div>
+    <div class="row">
+      <button class="act2" id="wbtn">查当前天气</button>
+      <button class="act2" id="wbtn2">查今明预报</button>
+    </div>
+  </div>
+  <div id="wresult" class="card">尚未查询。数据来自 wttr.in 公开服务；失败会显示真实错误，不会编造。</div>
+  <div id="wfc" class="card" style="display:none"></div>
+</section>
+
+<!-- ================= 聊天 ================= -->
+<section id="tab-chat">
+  <div class="chat-bar">
+    <div class="left">
+      <span class="dot"></span>
+      <span>千问对话 · <b id="cfgstate" style="color:var(--ink)">检测中…</b></span>
+    </div>
+    <button class="act2" id="cfgToggle" style="padding:5px 11px;font-size:12px">配置 API</button>
+  </div>
+
+  <div class="panel-card" id="cfgDrawer">
+    <h3>千问 API 配置（仅存本机）</h3>
+    <div class="hint" style="margin-top:0;margin-bottom:10px">
+      不内置任何 API Key，填好后仅保存在本机用户数据目录，不回显、不外发。
+    </div>
+    <div class="row"><label>API 地址</label><input type="text" id="cbase"
+      placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1"></div>
+    <div class="row"><label>API Key</label>
+      <span class="keybox">
+        <input type="password" id="ckey" placeholder="sk-…（留空表示不修改已保存的 Key）">
+        <button class="act2" id="ckeyclear" title="清除已保存的 Key">清除</button>
+      </span>
+    </div>
+    <div class="row"><label>模型</label><input type="text" id="cmodel" placeholder="qwen-plus"></div>
+    <div class="row"><button class="act" id="csave">保存 API 设置</button>
+      <span class="fill hint" id="keyhint" style="margin-top:0"></span></div>
+    <div id="cfgmsg"></div>
+  </div>
+
+  <div id="chatlog"></div>
+  <div id="chaterr" class="err" style="display:none;margin:0"></div>
+  <div class="row" style="margin-top:0"><input type="text" id="cin" placeholder="和大小姐说点什么…">
+    <button class="act" id="csend">发送</button></div>
+
+  <div class="panel-card" style="margin-top:14px">
+    <h3>看屏解说（默认关闭）</h3>
+    <div class="hint" style="margin-top:0">
+      开启后本小姐会按间隔截取当前屏幕，用上面配置的 API 认一认画面，再气泡讲一句你在做什么。
+      <b>屏幕内容会离开本机发送到你的模型服务</b>，看密码、证件等内容时请先关掉。
+    </div>
+    <div class="row"><label>自动讲解</label><input type="checkbox" id="comon">
+      <span class="fill hint" id="comhint" style="margin-top:0"></span></div>
+    <div class="row"><label>间隔（秒）</label><input type="number" id="comsec" min="5" max="3600" step="5"></div>
+    <div class="row"><label>视觉模型</label><input type="text" id="commodel" placeholder="留空即沿用聊天模型，如 qwen-vl-plus"></div>
+    <div class="row"><button class="act" id="comnow">现在就看一眼</button>
+      <button class="act2" id="comsave">保存解说设置</button></div>
+    <div id="commsg"></div>
+  </div>
+
+  <div class="panel-card" style="margin-top:14px">
+    <h3>大小姐的性格</h3>
+    <div class="hint" style="margin-top:0">
+      三种性格都不违反三条底线：不伤害你、不自称工具机器、绝不冷暴力。切换后立即生效，台词、闲聊、记账点评都会跟着换。
+    </div>
+    <div class="row"><label>性格</label>
+      <select id="persona">
+        <option value="gentle">温柔（默认）</option>
+        <option value="tsundere">傲娇</option>
+        <option value="sharp">毒舌</option>
+      </select>
+      <span class="fill hint" id="personahint" style="margin-top:0"></span></div>
+  </div>
+
+  <div class="panel-card" style="margin-top:14px">
+    <h3>一键智能整理文件</h3>
+    <div class="hint" style="margin-top:0">
+      选一个文件夹，本小姐按「类型 + 用途 + 时间」智能分类：图片、文档、安装包各归各位；
+      发票、合同、截图、微信文件单独归档；同月文件多时再按月分。
+      <b>先给你看方案，你点头才动手；只移动、绝不删除、同名绝不覆盖</b>，子文件夹一律不碰。
+    </div>
+    <div class="row"><button class="act" id="orgpick">选文件夹，出方案</button>
+      <button class="act2" id="orgapply" style="display:none">确认，开始整理</button>
+      <button class="act2" id="orgcancel" style="display:none">先不整理</button></div>
+    <div id="orgmsg"></div>
+    <div id="orgplan" style="max-height:220px;overflow:auto"></div>
+  </div>
+
+  <div class="panel-card" style="margin-top:14px">
+    <h3>随机温柔闲聊（默认关闭）</h3>
+    <div class="hint" style="margin-top:0">
+      开启后，本小姐会在你空闲时按间隔主动冒一句陪伴的话（不联网、不用 API，也不会追问你）。
+    </div>
+    <div class="row"><label>主动陪伴</label><input type="checkbox" id="gton">
+      <span class="fill hint" id="gthint" style="margin-top:0"></span></div>
+    <div class="row"><label>平均间隔（分钟）</label><input type="number" id="gtmin" min="5" max="720" step="5">
+      <span class="fill hint" style="margin-top:0">实际会随机浮动，不会像闹钟一样准点。</span></div>
+    <div class="row"><label>只在空闲时说</label><input type="checkbox" id="gtidle"></div>
+    <div class="row"><button class="act2" id="gtnow">现在说一句</button>
+      <button class="act2" id="gtsave">保存闲聊设置</button></div>
+    <div id="gtmsg"></div>
+  </div>
+
+  <div class="panel-card" style="margin-top:14px">
+    <h3>陪伴编排（早安 · 喝水 · 撒娇）</h3>
+    <div class="hint" style="margin-top:0">
+      本小姐会像真朋友一样照顾你的节奏：早上问声好、久坐提醒喝水、心情好时偶尔撒个娇。
+      全部温柔不打扰，拦截、忙碌或隐藏时绝不插话。
+    </div>
+    <div class="row"><label>陪伴编排</label><input type="checkbox" id="cpon">
+      <span class="fill hint" id="cphint" style="margin-top:0"></span></div>
+    <div class="row"><label>早上问好</label><input type="checkbox" id="cpmorning">
+      <span class="fill hint" style="margin-top:0">每天 7–10 点第一次见到你时说一句早安。</span></div>
+    <div class="row"><label>久坐提醒（分钟）</label><input type="number" id="cpwater" min="30" max="240" step="10">
+      <span class="fill hint" style="margin-top:0">连续用电脑超过这个时长，提醒你喝口水歇一歇。</span></div>
+    <div class="row"><label>撒娇最短间隔（分钟）</label><input type="number" id="cpcoquet" min="15" max="240" step="5">
+      <span class="fill hint" style="margin-top:0">好感度高时才会撒娇，随机出现、绝不频繁。</span></div>
+    <div id="cpmsg"></div>
+  </div>
+
+  <div class="panel-card" style="margin-top:14px">
+    <h3>实时语音（默认关闭）</h3>
+    <div class="hint" style="margin-top:0">
+      开启后，本小姐每句气泡都会合成语音念出来（同一句话只联网一次，之后走本机缓存）。
+      语音文本与台词会发送到你的模型服务；不占用屏幕内容。复刻一次约 1 分钱，合成按字符计费。
+    </div>
+    <div class="row"><label>开口说话</label><input type="checkbox" id="vton">
+      <span class="fill hint" id="vthint" style="margin-top:0"></span></div>
+    <div class="row"><label>当前音色</label><span class="fill hint" id="vtvoice" style="margin-top:0">检测中…</span></div>
+    <div class="row"><label>选用音色</label>
+      <select id="vtsel">
+        <option value="auto">自动（复刻优先，未开通则系统音色）</option>
+        <option value="longanlingxin">系统 · 龙安灵心（温暖女声）</option>
+        <option value="Cherry">系统 · Cherry（旧版保底）</option>
+      </select></div>
+    <div class="row"><button class="act" id="vtenroll">复刻心海音色</button>
+      <button class="act2" id="vtnow">试听一句</button></div>
+    <div id="vtmsg"></div>
+  </div>
+</section>
+
+<!-- ================= 任务（迷你千问Go） ================= -->
+<section id="tab-task">
+  <div class="chat-bar">
+    <div class="left">
+      <span class="dot"></span>
+      <span>本小姐干活 · <b id="tkstate" style="color:var(--ink)">检测中…</b></span>
+    </div>
+    <button class="act2" id="tkcfg" style="padding:5px 11px;font-size:12px">去配 API</button>
+  </div>
+
+  <div class="panel-card">
+    <h3>派个活</h3>
+    <div class="hint" style="margin-top:0">
+      写代码、改写降重、写文案、总结、看图分析都在这儿。产出只是文本与建议，
+      本小姐不会、也不会声称去改动你电脑里的文件。
+    </div>
+    <div class="row"><label>类型</label>
+      <select id="tkkind">
+        <option value="code">写代码 / 改代码</option>
+        <option value="rewrite">改写 / 降低重复率</option>
+        <option value="write">写文案 / 邮件 / 说明</option>
+        <option value="summarize">总结 / 提炼要点</option>
+        <option value="analyze">看图 / 分析内容</option>
+      </select>
+      <span class="fill hint" id="tkbrief"></span>
+    </div>
+    <div class="row"><label>要求</label><input type="text" id="tkins" placeholder="例：写一个 Python 脚本，把当前目录的 csv 合并成一个 xlsx"></div>
+    <div class="row" style="align-items:flex-start"><label>材料</label><textarea id="tkctx" placeholder="要改写/总结的原文贴这里（可留空）"></textarea></div>
+    <div class="row"><label>附带屏幕</label><input type="checkbox" id="tkscreen">
+      <span class="fill hint" style="margin-top:0">勾选会把当前屏幕画面发给模型服务，涉及隐私请勿勾选。</span></div>
+    <div class="row">
+      <button class="act" id="tkrun">开始办</button>
+      <button class="act2" id="tkcopy">复制结果</button>
+      <button class="act2" id="tkopen">打开结果文件</button>
+      <span class="fill hint" id="tkhint" style="margin-top:0"></span>
+    </div>
+    <div id="tkmsg"></div>
+  </div>
+
+  <div class="panel-card">
+    <h3>结果</h3>
+    <div id="taskout" class="empty">还没派活。填好要求，点「开始办」。</div>
+  </div>
+
+  <div class="panel-card">
+    <h3>办过的事</h3>
+    <div class="task-list" id="tklist">暂无记录。每次结果都会另存一份 Markdown 到本机任务目录，方便直接拿走。</div>
+  </div>
+</section>
+
+<!-- ================= 记事（万物可记） ================= -->
+<section id="tab-note">
+  <div class="panel-card">
+    <h3>随手记</h3>
+    <div class="hint" style="margin-top:0">
+      不只是记账——待办、备忘、灵感都能扔给她。带上时间她就会到点提醒你，
+      比如「明天早上9点开会」「15分钟后提醒我喝水」「记一下：盐湖城要暴雪」。
+      直接右键跟她说也行。
+    </div>
+    <div class="row"><label>内容</label><input type="text" id="ntext" placeholder="例：后天下午两点交周报"></div>
+    <div class="row"><label>类型</label>
+      <select id="nkind">
+        <option value="auto">自动判断</option>
+        <option value="todo">待办</option>
+        <option value="memo">备忘</option>
+        <option value="idea">灵感</option>
+      </select>
+      <button class="act" id="nsave">记下了</button>
+      <span class="fill hint" id="nmsg" style="margin-top:0"></span>
+    </div>
+  </div>
+
+  <div class="panel-card">
+    <h3>待办 <span class="fill hint" style="display:inline" id="ntodo"></span></h3>
+    <div class="task-list" id="nlist">还没有待办。</div>
+    <div class="row"><label>安静模式</label><input type="checkbox" id="npause">
+      <span class="fill hint" style="margin-top:0">开启后到点不冒泡不打扰（系统通知照发），事后仍能在列表里看到。</span></div>
+  </div>
+
+  <div class="panel-card">
+    <h3>备忘与灵感</h3>
+    <div class="task-list" id="mlist">还没有备忘。</div>
+  </div>
+</section>
+</div>
+
+<footer>
+  素材许可见 <code>LICENSE-ASSETS.md</code> · 程序开源协议 Apache-2.0（Electron MIT）
+</footer>
+
+<script>
+'use strict';
+const A = window.petAPI;
+const $ = id => document.getElementById(id);
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+// 注意：必须在 refresh() 首次调用之前定义，否则会触发暂时性死区报错，整页回填中断（表现为一片空白）。
+const TK_BRIEF = {
+  code:'写出可直接运行的代码，并说明怎么用',
+  rewrite:'保留原意与数据，换一种说法重写',
+  write:'按场景成稿，可直接发出去',
+  summarize:'一句话结论 + 要点 + 风险待办',
+  analyze:'先说看到什么，再给判断与建议'
+};
+
+function showTab(t){
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on', x.dataset.t===t));
+  document.querySelectorAll('section').forEach(x=>x.classList.toggle('on', x.id===t));
+  $('content').scrollTop = 0;
+  if (t === 'tab-note') ntRefresh();
+  // 切页后查一次：某些情况下内容会没画出来，这里能立刻发现并给出自救提示
+  if (typeof rescueCheck === 'function') setTimeout(rescueCheck, 200);
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.t));
+A.onPanelTab(t=>showTab(String(t||'tab-pet')));
+const q = new URLSearchParams(location.search);
+if (q.get('tab')) showTab(q.get('tab')==='chat'?'tab-chat':(q.get('tab')==='settings'?'tab-pet':'tab-pet'));
+
+async function refresh(){
+  const s = await A.getApp();
+  const d = s.settings;
+  $('scale').value = String(Math.round(d.scale * 100)); $('scaleVal').textContent = Math.round(d.scale * 100) + '%';
+  $('count').value = d.petCount; $('cntval').textContent = d.petCount + ' 只';
+  $('volume').value = d.volume; $('volval').textContent = d.volume;
+  $('hidebtn').textContent = d.hidden ? '显示桌宠' : '隐藏桌宠';
+  $('milktea').value = d.milkteaMinutes;
+  $('offwork').value = d.offWorkTime;
+  $('blockreal').checked = !!d.blockReal;
+  $('pin').checked = d.pin !== false;
+  $('autostart').checked = d.autostart !== false;
+  $('blocktimeout').value = d.blockTimeoutMin;
+  $('rainon').checked = !!d.rainEnabled;
+  $('raintime').value = d.rainTime;
+  $('comon').checked = !!d.commentEnabled;
+  $('comsec').value = d.commentInterval || 30;
+  $('commodel').value = d.commentModel || '';
+  $('comhint').textContent = d.chatConfigured ? '需支持看图的模型，如 qwen-vl-plus' : '先在上方填好 API 地址、Key 和模型';
+  $('persona').value = ['gentle','tsundere','sharp'].includes(d.personality) ? d.personality : 'gentle';
+  $('personahint').textContent = {gentle:'软软的，处处顺着你。',tsundere:'嘴硬心软，哼完还是陪着你。',sharp:'俏皮吐槽事不贬人，句尾会回甘。'}[$('persona').value] || '';
+  $('gton').checked = !!d.gentleEnabled;
+  $('gtmin').value = d.gentleIntervalMin || 25;
+  $('gtidle').checked = d.gentleIdleOnly !== false;
+  $('gthint').textContent = d.gentleEnabled ? '已开启，平均 ' + (d.gentleIntervalMin || 25) + ' 分钟陪你说一句' : '不会自动说话，只在你点「现在说一句」时开口';
+  $('cpon').checked = d.companionEnabled !== false;
+  $('cpmorning').checked = d.companionMorning !== false;
+  $('cpwater').value = d.companionWaterMin || 90;
+  $('cpcoquet').value = d.companionCoquetMin || 25;
+  const mv = typeof d.mood === 'number' ? d.mood : 0;
+  $('cphint').textContent = d.companionEnabled !== false
+    ? ('已开启 · 此刻心情：' + (mv >= 0.35 ? '开心 ♪' : mv <= -0.35 ? '有点低落…' : '平静温柔'))
+    : '已关闭，她不会主动做这些编排行为';
+  $('vton').checked = !!d.voiceEnabled;
+  vtRender(d.voiceInfo, d.voiceChoice);
+  $('tkstate').textContent = d.chatConfigured ? (d.taskBusy ? '正在办事' : '随时可以帮助') : '待配置 API';
+  $('tkstate').style.color = d.chatConfigured ? 'var(--ink)' : 'var(--warn, #B83227)';
+  $('tkrun').disabled = !!d.taskBusy;
+  if (!$('tkbrief').textContent) $('tkbrief').textContent = TK_BRIEF[$('tkkind').value] || '';
+  $('city').placeholder = '默认 ' + d.city;
+  $('city').value = d.city || '';
+  $('ledgerfile').textContent = (s.ledger && s.ledger.file) || '（读取中…）';
+  $('hstatus').textContent = d.petCount + ' 只在线' + (s.block && s.block.active ? ' · 拦截中' : '');
+  $('cfgstate').textContent = d.chatConfigured ? '已配置' : '待配置';
+  $('cbase').placeholder = d.chatBaseUrl || 'https://dashscope.aliyuncs.com/compatible-mode/v1';
+  $('cmodel').placeholder = d.chatModel || 'qwen-plus';
+  $('keyhint').textContent = d.hasApiKey ? '本机已保存 Key（不回显）' : '尚未保存 Key';
+  $('ckey').value = '';
+}
+refresh();
+
+$('volume').oninput = e=>{ $('volval').textContent=e.target.value; A.setApp({volume:+e.target.value}); };
+$('count').oninput = e=>{ $('cntval').textContent=e.target.value+' 只'; };
+$('count').onchange = e=>A.setApp({petCount:+e.target.value}).then(refresh);
+let scaleTimer = null;
+$('scale').oninput = e => {
+  const v = +e.target.value; $('scaleVal').textContent = v + '%';
+  clearTimeout(scaleTimer); scaleTimer = setTimeout(() => A.setApp({ scale: v / 100, live: true }), 60);
+};
+$('scale').onchange = e => A.setApp({ scale: +e.target.value / 100 }).then(refresh);
+$('taskdonebtn').onclick = () => A.triggerTask('done');
+$('taskhelpbtn').onclick = () => A.triggerTask('help');
+$('hidebtn').onclick = async ()=>{ const s=await A.getApp(); await A.setApp({hidden:!s.settings.hidden}); refresh(); };
+$('resetbtn').onclick = ()=>A.resetPositions();
+$('ledgerbtn').onclick = ()=>A.openLedger();
+$('ledgerbtn2').onclick = ()=>A.openLedger();
+$('entrybtn').onclick = ()=>A.openEntry();
+
+$('milktea').onchange = e=>A.setApp({milkteaMinutes:+e.target.value}).then(()=>flash('送奶茶间隔已更新，重新计时。'));
+$('milkteatest').onclick = async ()=>{ const r=await A.triggerMilktea(); if(!r.ok) flash('现在不方便送奶茶（可能正在拦截中）。', true); };
+$('offwork').onchange = e=>{ if(e.target.value) A.setApp({offWorkTime:e.target.value}).then(()=>flash('下班时间已更新。')); };
+$('blockreal').onchange = e=>A.setApp({blockReal:e.target.checked}).then(()=>flash('「真的挡住」已' + (e.target.checked?'开启':'关闭') + '。'));
+$('pin').onchange = e=>A.setApp({pin:e.target.checked}).then(()=>flash('总在最前已' + (e.target.checked?'开启：她不会再被窗口压住':'关闭：她可能被别的窗口盖住') + '。'));
+$('autostart').onchange = e=>A.setApp({autostart:e.target.checked}).then(()=>flash('开机自启已' + (e.target.checked?'开启：下次开机她会自动出现':'关闭：开机后需要手动启动') + '。'));
+$('blocktimeout').onchange = e=>A.setApp({blockTimeoutMin:+e.target.value});
+$('blocktest').onclick = async ()=>{ await A.triggerBlock(); flash('拦截已触发：她会跑到前台挡住屏幕，轻点她或按 Esc 放行。'); };
+$('blockrelease').onclick = async ()=>{ const r=await A.triggerRelease(); flash(r.ok?'已放行。':'当前没有在拦截。', !r.ok); };
+$('rainon').onchange = e=>A.setApp({rainEnabled:e.target.checked});
+$('raintime').onchange = e=>{ if(e.target.value) A.setApp({rainTime:e.target.value}); };
+$('comon').onchange = e=>A.setApp({comment:{enabled:e.target.checked}}).then(()=>{ flash(e.target.checked?'自动解说已开启，她会定时看一眼屏幕。':'自动解说已关闭。'); refresh(); });
+$('comsec').onchange = e=>A.setApp({comment:{interval:+e.target.value}}).then(()=>flash('解说间隔已设为 '+e.target.value+' 秒。'));
+$('commodel').onchange = e=>A.setApp({comment:{model:e.target.value}}).then(()=>flash('视觉模型名已更新。'));
+$('comnow').onclick = async ()=>{ $('commsg').textContent='本小姐看一下屏幕…'; const r=await A.screenDescribe(); $('commsg').textContent = r.ok?('「'+r.reply+'」'):(r.error||'没能看到画面'); };
+$('comsave').onclick = ()=>A.setApp({comment:{enabled:$('comon').checked,interval:+$('comsec').value||30,model:$('commodel').value}}).then(()=>{ flash('解说设置已保存。'); refresh(); });
+
+// ---- 性格切换 ----
+$('persona').onchange = e=>A.setApp({personality:e.target.value}).then(()=>{ refresh(); flash('性格已切换为「' + e.target.selectedOptions[0].textContent + '」，立即生效。'); });
+
+// ---- 一键智能整理文件 ----
+let orgPlan = null;
+function orgReset(){ orgPlan=null; $('orgplan').innerHTML=''; $('orgapply').style.display='none'; $('orgcancel').style.display='none'; }
+$('orgpick').onclick = async ()=>{
+  $('orgmsg').textContent='选个文件夹，本小姐先看看…'; orgReset();
+  const r = await A.organizePlan();
+  if (r && r.canceled){ $('orgmsg').textContent=''; return; }
+  if (!r || !r.ok){ $('orgmsg').innerHTML='<div class="err">'+esc((r&&r.error)||'没能读取这个文件夹')+'</div>'; return; }
+  orgPlan = r.plan;
+  const p = orgPlan;
+  const groups = {};
+  p.items.forEach(it=>{ const k=it.rel.split('/').slice(0,-1).join('/'); groups[k]=(groups[k]||0)+1; });
+  let html = '<div class="hint" style="margin-top:0">「'+esc(p.root)+'」共 '+p.count+' 个文件待整理：</div>';
+  html += Object.keys(groups).sort().map(k=>'<div class="hint" style="margin-top:0">📁 '+esc(k)+' ／ '+groups[k]+' 个</div>').join('');
+  html += p.items.slice(0,60).map(it=>'<div class="hint" style="margin-top:0">'+esc(it.name)+' → '+esc(it.rel)+'</div>').join('');
+  if (p.items.length>60) html += '<div class="hint" style="margin-top:0">…其余 '+(p.items.length-60)+' 个同类归档</div>';
+  if (p.skipped.length) html += '<div class="hint" style="margin-top:0">跳过 '+p.skipped.length+' 个（'+esc(p.skipped.slice(0,5).map(x=>x.name+'：'+x.reason).join('；'))+(p.skipped.length>5?' 等':'')+'）</div>';
+  $('orgplan').innerHTML = html;
+  if (p.count>0){ $('orgmsg').textContent='方案在上面，确认后本小姐就动手～'; $('orgapply').style.display=''; $('orgcancel').style.display=''; }
+  else $('orgmsg').textContent='这个文件夹已经很整齐啦，不用整理。';
+};
+$('orgcancel').onclick = ()=>{ orgReset(); $('orgmsg').textContent='好，先不动它们。'; };
+$('orgapply').onclick = async ()=>{
+  if (!orgPlan) return;
+  $('orgapply').disabled = true; $('orgmsg').textContent='本小姐整理中…';
+  const r = await A.organizeApply(orgPlan);
+  $('orgapply').disabled = false; orgReset();
+  if (!r || !r.ok){ $('orgmsg').innerHTML='<div class="err">'+esc((r&&r.error)||'整理没有完成')+'</div>'; return; }
+  let msg = '整理好啦：移动 '+r.moved+' 个';
+  if (r.skipped) msg += '，同名跳过 '+r.skipped+' 个';
+  if (r.failed && r.failed.length) msg += '，失败 '+r.failed.length+' 个（'+r.failed.slice(0,3).map(x=>x.name+'：'+x.error).join('；')+'）';
+  $('orgmsg').innerHTML = '<div class="'+(r.failed&&r.failed.length?'err':'ok')+'">'+esc(msg)+'</div>';
+  flash(r.failed&&r.failed.length ? '整理完成，但有 '+r.failed.length+' 个没移动成功，详情看卡片。' : '整理完成，文件都归位啦。', !!(r.failed&&r.failed.length));
+};
+
+// ---- 随机温柔闲聊 ----
+$('gtnow').onclick = async ()=>{
+  const r = await A.gentleSay();
+  $('gtmsg').innerHTML = r && r.ok ? '<div class="hint" style="margin-top:0">本小姐说了：' + esc(r.line) + '</div>'
+    : '<div class="hint" style="margin-top:0">现在不太方便插话（可能正在拦截或她有事在忙）。</div>';
+};
+$('gton').onchange = e=>A.setApp({gentle:{enabled:e.target.checked}}).then(()=>{ flash(e.target.checked?'主动陪伴已开启，她会在你空闲时冒一句。':'主动陪伴已关闭。'); refresh(); });
+$('gtmin').onchange = e=>A.setApp({gentle:{intervalMin:+e.target.value||25}}).then(()=>flash('平均间隔已设为 '+e.target.value+' 分钟。'));
+$('gtidle').onchange = e=>A.setApp({gentle:{idleOnly:e.target.checked}}).then(()=>flash('已' + (e.target.checked?'只在空闲时说':'改为不挑时机') + '。'));
+$('gtsave').onclick = ()=>A.setApp({gentle:{enabled:$('gton').checked,intervalMin:+$('gtmin').value||25,idleOnly:$('gtidle').checked}}).then(()=>{ flash('闲聊设置已保存。'); refresh(); });
+
+// ---- 陪伴编排 ----
+$('cpon').onchange = e=>A.setApp({companion:{enabled:e.target.checked}}).then(()=>{ flash(e.target.checked?'陪伴编排已开启。':'陪伴编排已关闭。'); refresh(); });
+$('cpmorning').onchange = e=>A.setApp({companion:{morning:e.target.checked}}).then(()=>flash('早上问好已' + (e.target.checked?'开启':'关闭') + '。'));
+$('cpwater').onchange = e=>A.setApp({companion:{waterMin:+e.target.value||90}}).then(()=>flash('久坐提醒已设为 '+e.target.value+' 分钟。'));
+$('cpcoquet').onchange = e=>A.setApp({companion:{coquetMin:+e.target.value||25}}).then(()=>flash('撒娇最短间隔已设为 '+e.target.value+' 分钟。'));
+
+// ---- 实时语音 ----
+function vtRender(info, choice){
+  const el = $('vtvoice'); if (!el) return;
+  const i = info || {};
+  const sel = $('vtsel');
+  if (sel && choice && sel.value !== choice && [...sel.options].some(o => o.value === choice)) sel.value = choice;
+  if (!i.hasKey) { el.textContent = '未配置 API Key —— 请先在上方填好 Key'; return; }
+  if (choice && choice !== 'auto') el.textContent = '手动指定：' + (sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].text : choice);
+  else if (i.voiceId && !i.vcBroken) el.textContent = '珊瑚宫心海（已复刻，' + (i.model || '') + '）';
+  else if (i.voiceId) el.textContent = '心海音色已登记，但该账号未开通克隆合成，暂用系统音色 ' + (i.fallback || '');
+  else el.textContent = '系统音色（' + (i.fallback || 'qwen3-tts-flash/Cherry') + '）；可点下方按钮复刻心海音色';
+}
+$('vtsel').onchange = async e=>{
+  const v = e.target.value;
+  const patch = v === 'auto' ? { voice: { voice: '', model: '' } }
+    : v === 'Cherry' ? { voice: { voice: 'Cherry', model: 'qwen3-tts-flash' } }
+    : { voice: { voice: 'longanlingxin', model: 'qwen-audio-3.0-tts-plus' } };
+  await A.setApp(patch);
+  flash('音色已切换，点「试听一句」听听效果（换音色后首次合成需联网）。');
+  refresh();
+};
+$('vton').onchange = e=>A.setApp({voice:{enabled:e.target.checked}}).then(()=>{
+  flash(e.target.checked?'语音已开启，本小姐说话会带声音了。':'语音已关闭。'); refresh();
+});
+$('vtenroll').onclick = async ()=>{
+  const b = $('vtenroll'); b.disabled = true; const old = b.textContent; b.textContent = '复刻中…（约 1 分钱）';
+  $('vtmsg').innerHTML = '<div class="hint" style="margin-top:0">正在用本机参考音频向云端登记音色，请稍候…</div>';
+  const r = await A.voiceEnroll();
+  b.disabled = false; b.textContent = old;
+  if (r && r.ok) $('vtmsg').innerHTML = '<div class="hint" style="margin-top:0">' + esc(r.note || '复刻成功') + '</div>';
+  else $('vtmsg').innerHTML = '<div class="err">' + esc((r && r.error) || '复刻失败') + '</div>';
+  refresh();
+};
+$('vtnow').onclick = async ()=>{
+  $('vtmsg').innerHTML = '<div class="hint" style="margin-top:0">合成中，稍等一两秒…</div>';
+  const r = await A.voicePreview('别担心，本小姐陪着你呢。');
+  $('vtmsg').innerHTML = r && r.ok ? '<div class="hint" style="margin-top:0">已用「' + esc(r.voice || '') + '」播放试听，本次合成耗时 ' + (r.ms != null ? r.ms + ' 毫秒' : '未知') + (r.ms != null && r.ms < 300 ? '（缓存命中，秒回）' : '') + '。</div>'
+    : '<div class="err">' + esc((r && r.error) || '合成失败') + '</div>';
+  refresh();
+};
+
+// ---- 迷你任务 ----
+let tkLast = '';
+function tkRender(r){
+  const out = $('taskout');
+  if (!r || !r.ok) {
+    out.className = 'card err'; out.style.whiteSpace='pre-wrap';
+    out.textContent = (r && (r.error || '没能办成')) || '没能办成';
+    return;
+  }
+  tkLast = r.reply || '';
+  out.className = ''; out.style.whiteSpace='pre-wrap';
+  out.textContent = tkLast;
+  $('tkhint').textContent = '用时 ' + (r.seconds != null ? r.seconds : '?') + ' 秒 · 模型 ' + (r.modelName || '') +
+    (r.file ? ' · 已存 ' + r.file.split(/[\\/]/).pop() : ' · 未能写入文件');
+}
+async function tkRefreshList(){
+  const r = await A.taskList();
+  const arr = (r && r.items) || [];
+  if (!arr.length) return;
+  $('tklist').innerHTML = arr.map(x=>`<div>· <b>${esc(x.label||x.kind)}</b> ${esc(x.title||'')}　${x.ok?'完成':'失败'} ${esc(x.seconds!=null?x.seconds+'s':'')}　<span style="color:#8E96AB">${esc(String(x.at||'').slice(11,16))}</span></div>`).join('');
+}
+$('tkkind').onchange = ()=>{ $('tkbrief').textContent = TK_BRIEF[$('tkkind').value] || ''; };
+$('tkcfg').onclick = ()=>{ showTab('tab-chat'); $('cfgDrawer').classList.add('open'); $('cfgToggle').textContent='收起配置'; };
+$('tkrun').onclick = async ()=>{
+  const btn = $('tkrun');
+  btn.disabled = true; btn.textContent='办事中…';
+  $('tkmsg').innerHTML = '<div class="hint" style="margin-top:0">本小姐正在办，长任务可能要一两分钟，别关这个窗口。</div>';
+  const r = await A.taskRun({
+    kind: $('tkkind').value,
+    instruction: $('tkins').value.trim(),
+    contextText: $('tkctx').value.trim(),
+    withScreen: $('tkscreen').checked
+  });
+  btn.disabled = false; btn.textContent='开始办';
+  $('tkmsg').innerHTML = '';
+  tkRender(r); tkRefreshList();
+};
+$('tkcopy').onclick = async ()=>{
+  if (!tkLast) { flash('还没有结果可复制。', true); return; }
+  try { await navigator.clipboard.writeText(tkLast); flash('结果已复制到剪贴板。'); }
+  catch { flash('复制失败，可在结果区手动选中。', true); }
+};
+$('tkopen').onclick = async ()=>{
+  const r = await A.taskList();
+  const first = ((r && r.items) || [])[0];
+  if (!first || !first.file) { flash('还没有可打开的结果文件。', true); return; }
+  const o = await A.taskOpen(first.id);
+  if (!o || !o.ok) flash((o && o.error) || '打不开结果文件。', true);
+};
+A.onTaskResult && A.onTaskResult(r=>{ tkRender(r); tkRefreshList(); });
+tkRefreshList();
+
+/* ---------- 万物可记 ---------- */
+const NROW = 'display:flex;align-items:flex-start;gap:8px;padding:5px 0;border-bottom:1px dashed #E6E9F2;';
+async function ntRefresh(){
+  const r = await A.noteList();
+  if (!r || !r.ok) return;
+  const items = r.items || [];
+  const todos = items.filter(x => x.kind === 'todo' && !x.done);
+  const memos = items.filter(x => x.kind !== 'todo');
+  $('ntodo').textContent = todos.length ? todos.length + ' 件未完成' : '都办完了';
+  $('npause').checked = !!r.paused;
+  $('nlist').innerHTML = todos.length ? todos.map(x=>
+    '<div style="'+NROW+'"><label style="flex:1;cursor:pointer">' +
+    '<input type="checkbox" data-ndone="'+esc(x.id)+'"> ' +
+    '<span>'+esc(x.text)+(x.dueText?'　<b style="color:#B98A3C">'+esc(x.dueText)+'</b>':'')+'</span></label>' +
+    '<button class="act2" data-ndel="'+esc(x.id)+'">×</button></div>').join('')
+    : '暂无待办。记一条带时间的，到点她会冒泡提醒。';
+  $('mlist').innerHTML = memos.length ? memos.map(x=>
+    '<div style="'+NROW+'"><span style="flex:1">【'+(x.kind==='idea'?'灵感':'备忘')+'】'+esc(x.text)+
+    '　<span style="color:#8E96AB">'+esc(new Date(x.ts).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}))+'</span></span>' +
+    '<button class="act2" data-ndel="'+esc(x.id)+'">×</button></div>').join('')
+    : '还没有备忘与灵感。';
+}
+async function ntAdd(){
+  const v = $('ntext').value.trim();
+  if (!v) { $('nmsg').textContent = '先写点什么再记。'; return; }
+  const r = await A.noteAdd(v, $('nkind').value);
+  if (r && r.ok) { $('ntext').value = ''; $('nmsg').textContent = r.comment || '记下了。'; ntRefresh(); }
+  else { $('nmsg').textContent = (r && r.error) || '没记上，再试试。'; }
+}
+$('nsave').onclick = ntAdd;
+$('ntext').onkeydown = e=>{ if (e.key === 'Enter') ntAdd(); };
+$('npause').onchange = e=>{
+  A.setApp({ remindPaused: e.target.checked }).then(()=>{
+    $('nmsg').textContent = e.target.checked ? '安静模式已开：到点不冒泡，只发系统通知。' : '安静模式已关：到点她会冒泡提醒。';
+  });
+};
+['nlist','mlist'].forEach(id=>$(id).addEventListener('click', async e=>{
+  const d = e.target.closest('[data-ndel]');
+  if (d) { await A.noteRemove(d.getAttribute('data-ndel')); ntRefresh(); return; }
+  const c = e.target.closest('[data-ndone]');
+  if (c) { await A.noteDone(c.getAttribute('data-ndone'), c.checked); ntRefresh(); }
+}));
+A.onNoteChanged && A.onNoteChanged(()=>{ if (document.querySelector('#tab-note.on')) ntRefresh(); });
+$('raintest').onclick = async ()=>{
+  showTab('tab-weather');
+  $('wfc').style.display='block';
+  $('wfc').textContent='正在查明天的天气…';
+  const r = await A.triggerUmbrella();
+  if(!r.ok){ $('wfc').className='card err'; $('wfc').textContent='查询失败：'+(r.error||'未知错误'); return; }
+  const t=r.tomorrow||{};
+  $('wfc').className='card';
+  const rain = t.rain||{};
+  $('wfc').innerHTML = `<b>明天（${esc(t.date||'?')}）</b>　${rain.rainy?'有雨：'+esc(rain.descZh||rain.desc||''):'没有降雨'}<br>` +
+    `气温 ${esc(t.minC)}~${esc(t.maxC)}℃　最大降雨概率 ${esc(rain.maxChance||0)}%　降水量 ${esc(rain.maxPrecip||0)}mm<br>` +
+    `<span style="color:#8E96AB">${rain.rainy?'已播放递伞动作并在桌面上提醒。':'明天不下雨，仅演示一遍动作。'}　来源：wttr.in</span>`;
+};
+$('citysave').onclick = ()=>A.setApp({city:$('city').value.trim()||undefined}).then(()=>{ refresh(); flash('城市已保存。'); });
+
+$('wbtn').onclick = async ()=>{
+  const city=$('city').value.trim(); const box=$('wresult');
+  box.className='card'; box.textContent='查询中…';
+  const r=await A.weather(city||undefined);
+  if(!r.ok){ box.className='card err'; box.textContent='查询失败：'+r.error; return; }
+  const d=r.data;
+  const obs = d.observedFallback ? '查询时间 '+new Date(d.observedAt).toLocaleString() : '观测时间 '+esc(d.observedAt);
+  const desc = d.descZh===d.desc ? d.desc : d.descZh;
+  const cityTxt = d.cityQuery && d.cityQuery!==d.city ? d.cityQuery+'（'+d.city+'）' : (d.cityQuery||d.city);
+  box.innerHTML=`<b>${esc(cityTxt)}</b>　${esc(desc)}<br>气温 ${d.tempC}℃（体感 ${d.feelsLikeC}℃）　湿度 ${d.humidity}%　风 ${d.windKmph} km/h<br><span style="color:#8E96AB">${obs}　来源：${esc(r.source||'wttr.in')}</span>`;
+};
+$('wbtn2').onclick = async ()=>{
+  const city=$('city').value.trim(); const box=$('wfc');
+  box.style.display='block'; box.className='card'; box.textContent='查询中…';
+  const r=await A.weatherTomorrow(city||undefined);
+  if(!r.ok){ box.className='card err'; box.textContent='查询失败：'+r.error; return; }
+  box.innerHTML = '<b>逐日预报（含降雨判定）</b><br>' + r.days.map((d,i)=>{
+    const rain=d.rain||{};
+    return `${i===0?'今天':(i===1?'明天':'后天')}（${esc(d.date||'?')}）　${rain.rainy?'<b style="color:#4F5BD5">有雨</b> '+esc(rain.descZh||rain.desc||''):'无降雨'}　气温 ${esc(d.minC)}~${esc(d.maxC)}℃　降雨概率峰值 ${esc(rain.maxChance||0)}%`;
+  }).join('<br>') + `<br><span style="color:#8E96AB">城市：${esc(r.city)}　来源：${esc(r.source||'wttr.in')}</span>`;
+};
+
+async function refreshChat(){
+  const h = await A.chatHistory();
+  const log = $('chatlog');
+  log.innerHTML = h.map(m=>`<div class="${m.role==='user'?'u':'a'}"><b>${m.role==='user'?'我：':'大小姐：'}</b>${esc(m.content)}</div>`).join('');
+  log.scrollTop = log.scrollHeight;
+  const st = await A.chatStatus();
+  $('cfgstate').textContent = st.localUp ? ('已连接 · '+st.activeModel) : (st.configured ? ('已配置 · '+st.activeModel) : '待配置');
+}
+refreshChat();
+$('csend').onclick = async ()=>{
+  const inp=$('cin'); const text=inp.value.trim(); if(!text) return;
+  inp.value=''; const err=$('chaterr'); err.style.display='none';
+  const log=$('chatlog');
+  log.innerHTML += `<div class="u"><b>我：</b>${esc(text)}</div><div class="sys">大小姐正在想…</div>`;
+  log.scrollTop=log.scrollHeight;
+  const r = await A.chatSend(text);
+  if(!r.ok){ err.style.display='block'; err.textContent=r.error; }
+  refreshChat();
+};
+$('cin').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); $('csend').click(); } });
+$('cfgToggle').onclick = () => {
+  const open = $('cfgDrawer').classList.toggle('open');
+  $('cfgToggle').textContent = open ? '收起配置' : '配置 API';
+};
+$('csave').onclick = async ()=>{
+  const r = await A.chatConfigure({
+    baseUrl: $('cbase').value.trim(),
+    model: $('cmodel').value.trim(),
+    apiKey: $('ckey').value.trim()
+  });
+  $('cfgmsg').innerHTML = r.configured ? '<div class="ok">API 设置已保存，Key 只存在本机。</div>' : '<div class="err">API 地址、API Key、模型三项都要填写才算配置完成。</div>';
+  refresh(); refreshChat();
+};
+$('ckeyclear').onclick = async ()=>{
+  await A.chatConfigure({ clearKey: true });
+  $('cfgmsg').innerHTML = '<div class="ok">已清除本机保存的 API Key。</div>';
+  refresh();
+};
+
+let flashTimer=null;
+function flash(msg, isErr){
+  let el=$('toast');
+  if(!el){
+    el=document.createElement('div');
+    el.id='toast';
+    el.style.cssText='position:fixed;left:50%;top:58px;transform:translateX(-50%) translateY(-8px);'+
+      'z-index:99;padding:9px 16px;border-radius:12px;font-size:12.5px;max-width:84%;'+
+      'box-shadow:0 8px 24px rgba(27,32,50,.18);opacity:0;transition:opacity .18s ease,transform .18s ease;'+
+      'pointer-events:none;line-height:1.5;';
+    document.body.appendChild(el);
+  }
+  el.style.background = isErr ? '#FFF3F2' : '#2B3458';
+  el.style.color = isErr ? '#B83227' : '#fff';
+  el.style.border = isErr ? '1px solid #FAD2CE' : '1px solid rgba(255,255,255,.12)';
+  el.textContent = msg;
+  requestAnimationFrame(()=>{ el.style.opacity='1'; el.style.transform='translateX(-50%) translateY(0)'; });
+  if(flashTimer) clearTimeout(flashTimer);
+  flashTimer=setTimeout(()=>{ el.style.opacity='0'; el.style.transform='translateX(-50%) translateY(-8px)'; }, 2600);
+}
+
+// ================= 画面发白自救 =================
+// 背景：这台机器是双显卡，窗口隐藏再显示、或睡眠唤醒后，偶发拿不到有效画面（整片白）。
+// 做法：自己检查本页有没有真的画出内容，没有就提示一键重绘 / 重载，不必重启桌宠。
+function blankProbe(){
+  try {
+    const secs = [...document.querySelectorAll('section')]
+      .filter(x => x.classList.contains('on') || x.id === 'tab-pet');
+    const txt = (document.body.innerText || '').replace(/\s/g, '').length;
+    const painted = secs.some(s => s.getBoundingClientRect().height > 40);
+    return { blank: txt < 40 || !painted, chars: txt, painted };
+  } catch { return { blank: false, chars: -1, painted: true }; }
+}
+function rescueCheck(){
+  const p = blankProbe();
+  $('rescue').classList.toggle('on', !!p.blank);
+  if (p.blank) winwatchLog(p);
+  return p;
+}
+function winwatchLog(p){
+  try { A.rescueView().then(r => { if (r && r.logged) console.warn('[blank] content=' + p.chars + ' painted=' + p.painted); }); } catch {}
+}
+$('rsrepaint').onclick = async ()=>{ await A.rescueView(); setTimeout(rescueCheck, 260); };
+$('rsreload').onclick = ()=>location.reload();
+$('rsclose').onclick = ()=>$('rescue').classList.remove('on');
+// 打开、切回本页时各查一次；确实空了才提示，正常情况完全不打扰
+rescueCheck();
+document.addEventListener('visibilitychange', ()=>{ if (!document.hidden) { A.rescueView(); setTimeout(rescueCheck, 320); } });
+setInterval(()=>{ if (!document.hidden) rescueCheck(); }, 15000);
+
+$('panelrefresh').onclick = async ()=>{ await A.rescueView(); setTimeout(()=>{ rescueCheck(); flash('已重画本窗口。'); }, 240); };
+$('petrefresh').onclick = async ()=>{ const r = await A.refreshPetView(); flash(r && r.ok ? '桌宠画面已重画。' : '桌宠窗口暂时不方便刷新。', !(r && r.ok)); };
+</script>
+</body>
+</html>

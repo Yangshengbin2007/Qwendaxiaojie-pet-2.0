@@ -1,0 +1,912 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>千问大小姐</title>
+<style>
+  html,body{margin:0;padding:0;background:transparent;overflow:hidden;width:100%;height:100%;}
+  #cv{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;}
+  body{cursor:grab;-webkit-user-select:none;user-select:none;}
+  body.drag{cursor:grabbing;}
+
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<audio id="au" preload="auto"></audio>
+<script>
+'use strict';
+const A = window.petAPI;
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+
+// ================= 素材几何 =================
+// geometry 由主进程从 layout.json 算好传来（lib/assets.cjs）。
+// 关键不变量：所有素材共用同一个「立足点」foot，且各自按内容高等比归一到 charHeight，
+// 所以切动作时人物大小一致、脚底不跳位。绘制一律等比（宽高同乘一个系数），不拉伸、不改色。
+let G = null;          // {charHeight, base, foot, images, clips}
+let SCALE = 1;         // 用户缩放（设置里的桌宠大小）
+let dpr = 1;
+
+// 每个素材的解码缓存：key -> HTMLImageElement[]（帧序列）或单张
+const imgCache = new Map();
+
+function assetUrl(kind, spec, file) {
+  // 同好动作包：整张拼贴 webp 一次加载（kind='sheet'）
+  if (kind === 'sheet') {
+    // 千千离线拼贴：sheet 是对象 {file,...}；同好包是字符串文件名
+    if (G && G.skin === 'qianqian') return 'assets/qianqian/' + spec.sheet.file;
+    return 'assets/qwenpet/' + spec.sheet;
+  }
+  // kind='image' → assets/daisj/images/xxx.png；kind='clip' → assets/daisj/frames/<folder>/<file>
+  // 千千皮肤（skin=qianqian）：立绘/表情脸/帧序列都在 assets/qianqian/ 下
+  const root = (G && G.skin === 'qianqian') ? 'assets/qianqian/' : 'assets/daisj/';
+  if (kind === 'face') return root + 'faces/' + file + '.png';
+  // folder 可能已含 frames/ 前缀（拼装器写法），避免拼成 frames/frames/
+  const folder = String(spec.folder).replace(/^frames\//, '');
+  return kind === 'image'
+    ? root + spec.file
+    : root + 'frames/' + folder + '/' + file;
+}
+
+function loadImage(url, retry) {
+  return new Promise((resolve, reject) => {
+    const im = new Image();
+    im.onload = () => resolve(im);
+    im.onerror = () => {
+      // 偶发解码/加载失败自动重试一次（加时间戳绕过失败缓存），避免动作永久哑火
+      if (!retry) { setTimeout(() => loadImage(url + (url.includes('?') ? '&' : '?') + 'r=1', true).then(resolve, reject), 150); return; }
+      reject(new Error('图片加载失败: ' + url));
+    };
+    im.src = url;
+  });
+}
+
+// 帧缓存限量：只常驻 idle/walk 两个循环 + 当前播放动作，其余播完即逐出。
+// 千张全画布解码位图曾常驻达 GB 级内存，是全面卡顿的根因。
+const CLIP_KEEP = { idle: 1, walk: 1, pat_wind: 1 };
+function evictClips(keepName) {
+  for (const k of Array.from(imgCache.keys())) {
+    if (!k.startsWith('clip:')) continue;
+    const n = k.slice(5);
+    if (CLIP_KEEP[n] || n === keepName || n === st.name) continue;
+    imgCache.delete(k);
+  }
+}
+
+/** 预载一个动作的所有帧（首次播放时调用，之后走缓存） */
+async function ensureClip(name) {
+  const key = 'clip:' + name;
+  if (imgCache.has(key)) return imgCache.get(key);   // 可能是数组，也可能是加载中的 Promise
+  const spec = G.clips[name];
+  if (!spec) throw new Error('未知动作: ' + name);
+  // 占位存 Promise：并发调用等同一个加载，不会拿到空数组播 0 帧
+  const p = (async () => {
+    // 并发分批加载 + 离主线程预解码：串行逐帧 await 曾让每次切动作卡住主线程几百毫秒
+    const urls = spec.files.map(f => assetUrl('clip', spec, f));
+    const list = [];
+    const BATCH = 24;
+    for (let i = 0; i < urls.length; i += BATCH) {
+      const part = await Promise.all(urls.slice(i, i + BATCH).map(loadImage));
+      list.push(...part);
+    }
+    await Promise.all(list.map(im => (im.decode ? im.decode().catch(() => {}) : Promise.resolve())));
+    imgCache.set(key, list);
+    evictClips(name);
+    return list;
+  })();
+  imgCache.set(key, p);
+  p.catch(() => { if (imgCache.get(key) === p) imgCache.delete(key); });
+  return p;
+}
+
+/** 同好包：单张拼贴整图加载 + 离主线程预解码（一次加载，裁帧零解码） */
+async function ensureSheet(name) {
+  // 启动预载可能传未翻译的 idle：兜底到待机动作名，避免空名取拼贴报错
+  if (!G.clips[name]) name = (G && G.idleName) || '待机呼吸休闲';
+  const key = 'sheet:' + name;
+  if (imgCache.has(key)) return imgCache.get(key);
+  const spec = G.clips[name];
+  const p = loadImage(assetUrl('sheet', spec)).then(im => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => im));
+  imgCache.set(key, p);
+  p.catch(() => { if (imgCache.get(key) === p) imgCache.delete(key); });
+  return p;
+}
+
+async function ensureImage(name) {
+  const key = 'img:' + name;
+  if (imgCache.has(key)) return imgCache.get(key);
+  const spec = G.images[name];
+  if (!spec) throw new Error('未知静态图: ' + name);
+  imgCache.set(key, null);
+  const im = await loadImage(assetUrl('image', spec));
+  imgCache.set(key, im);
+  return im;
+}
+
+// ================= 播放状态机 =================
+// mode='image' 静态图（idle 带呼吸 / 或某个定格姿势）
+// mode='clip'  帧动画（loop 或 holdLast 停在最后一帧）
+let st = { mode: 'image', name: 'idle', breath: true, flip: false };
+let clip = null;         // {frames, fps, i, t0, loop, holdLast, done}
+let idlePhaseT0 = 0;     // 待机全局相位时钟：重建不重置，回待机续播断点（根修跳回第0帧）
+let pending = null;      // 资源加载期间排队的下一个状态
+let pendingAction = null; // 几何未就绪时排队的动作，就绪后重放
+
+// ---- 千千皮肤：单张全身立绘 + 程序化生命感动画（无帧素材，绝不僵硬） ----
+// qst.act: idle 呼吸 / walk 走路摇摆 / fall 跌倒躺地再爬起 / stumble 撞墙踉跄 /
+//          pat 被摸头压扁 / happy 开心弹跳
+let qst = { act: 'idle', t0: 0, flip: false, loop: false };
+const QQ_ACTS = { idle: 1, walk: 1, fall: 1, stumble: 1, pat: 1, happy: 1, sip: 1, nap: 1, stretch: 1, wave: 1, trash: 1,
+  perch_sit: 1, perch_lie: 1, pat_wind: 1, tea_long: 1, drag: 1,
+  em_wise: 1, em_tired: 1, em_smile: 1, em_love: 1, em_nod: 1, em_hug: 1, em_ask: 1, em_angry: 1,
+  em_excited: 1, em_hehe: 1, em_confident: 1, em_confused: 1, em_sad: 1, em_help: 1, em_dizzy: 1, em_chin: 1 };
+
+async function setStateQq(m, onStart) {
+  let act = (m && m.action) || 'idle';
+  if (act === 'run_loop') act = 'walk';               // 兼容旧动作名
+  if (!QQ_ACTS[act]) act = 'idle';
+  let flip = !!(m && m.flip);
+  if (act === 'fall' && !(m && 'flip' in m)) flip = qst.flip; // 摔倒方向跟随当前朝向，不朝镜头摔
+  const loop = !!(m && m.loop);
+  // 摸头/风吹：播真帧（pat_wind 60帧首尾无缝循环，帧自带害羞表情）。
+  // 不再截胡成程序化单摆——用户明确要最初版被风吹的真帧效果。
+  // 有真帧序列的动作一律播帧（走路/跌倒/待机循环；一次性动作演完由主进程定时器回待机）
+  if (G.clips && G.clips[act]) {
+    const spec = G.clips[act];
+    const wantLoop = (act === 'walk' || act === 'idle' || act === 'drag') ? true : loop;
+    // 去重不看 m.loop：回待机消息常不带 loop 字段，旧条件每次都判失败→
+    // 单次演出升级为循环保持（拦截：演完一遍→循环保持到放行）：
+    // 旧去重分支会把这条升级消息当重复忽略，导致拦截演完定格不再动。
+    // 这里原位升级循环属性、保持相位，不从头重播。
+    if (st.mode === 'clip' && st.name === act && clip && wantLoop && (!clip.loop || clip.done)) {
+      clip.loop = true; clip.done = false; clip.playMs = 0;
+      if (m && m.pingpong) clip.pingpong = true;
+      if (m && Array.isArray(m.loopRange) && m.loopRange.length === 2) clip.loopRange = m.loopRange;
+      qst.loop = true; st.flip = flip;
+      if (onStart) onStart();
+      return;
+    }
+    // 待机帧被反复从头重启，画面一跳一跳。只要同名循环还在播就保持相位。
+    if (st.mode === 'clip' && st.name === act && clip && !clip.done && wantLoop) {
+      // 回待机同时清掉残留的摸头/风吹叠加态，只保留循环本身
+      qst = { act, t0: performance.now(), flip, loop: wantLoop };
+      st.flip = flip;
+      if (onStart) onStart();
+      return;
+    }
+    try {
+      // 拼贴优先：整图解码一次、裁帧零开销；无拼贴的旧素材回退逐帧加载
+      const sheet = spec.sheet ? await ensureSheet(act) : null;
+      const frames = sheet ? null : await ensureClip(act);
+      // await 期间同名循环可能已被并发消息建好（同毫秒双建实锤）：复查去重，只改朝向
+      if (st.mode === 'clip' && st.name === act && clip && !clip.done && wantLoop) {
+        st.flip = flip; qst.flip = flip;
+        if (onStart) onStart();
+        return;
+      }
+      qst = { act, t0: performance.now(), flip, loop: wantLoop };
+      applyState({ mode: 'clip', name: act, breath: false, flip });
+      // 待机走全局相位时钟：被走路/摸头等打断后回待机，从断点续播而非从头重播
+      const ct0 = (act === 'idle') ? (idlePhaseT0 || (idlePhaseT0 = performance.now())) : performance.now();
+      const sh = spec.sheet;
+      clip = { frames, sheet, fps: spec.fps || 10, i: 0, t0: ct0, loop: wantLoop, holdLast: !!spec.holdLast, done: false, playMs: Number(m && m.ms) || 0,
+        fw: sh ? sh.fw : 0, fh: sh ? sh.fh : 0, cols: sh ? sh.cols : 0,
+        count: sh ? sh.count : frames.length, pad: sh ? (sh.pad || 0) : 0, pingpong: !!(m && m.pingpong) || !!(sh && sh.pingpong),
+        loopRange: (m && Array.isArray(m.loopRange) && m.loopRange.length === 2) ? m.loopRange : null };
+      log('qq clip ' + act + ' ' + clip.count + '帧 fps' + (spec.fps || 10) + ' loop=' + wantLoop + (sheet ? ' sheet' : ' frames'));
+      if (onStart) onStart();
+    } catch (e) { log('千千帧加载失败 ' + act + ': ' + e.message); }
+    return;
+  }
+  // walk 循环被重复下发（物理每拍确认方向）时只更新朝向，不重置动画相位
+  if (act === 'walk' && qst.act === 'walk') { qst.flip = flip; qst.loop = loop || qst.loop; return; }
+  qst = { act, t0: performance.now(), flip, loop };
+  st = { mode: 'image', name: 'idle', breath: true, flip };
+  if (onStart) onStart();
+}
+
+// 参数量化步进：呼吸/微动按 0.5°/0.5px/0.2% 取整，签名不变即跳绘，
+// 重绘次数从「每刷新帧一次」降到约 30 次/秒，肉眼仍连续（治空转掉帧）
+function qz(v, step) { return Math.round(v / step) * step; }
+
+// 程序化变换参数：纯计算（含动作自收尾的状态迁移），供跳绘签名与施加变换共用
+function qqParams(now) {
+  const t = (now - qst.t0) / 1000;
+  let rot = 0, dy = 0, sx = 1, sy = 1;
+  let period = 3400, amp = 0.018;
+  // 躺姿=深慢呼吸（活人感），其余呼吸节奏不变
+  if (st.mode === 'clip' && st.name === 'perch_lie') { period = 4600; amp = 0.022; }
+  const ph = ((now - breathT0) % period) / period;
+  const k = 1 + amp * (0.5 - 0.5 * Math.cos(ph * Math.PI * 2));
+  // 真帧自带呼吸/步态/活人感微动：一律不叠程序化缩放/歪头。
+  // 旧叠加按量化步进突变，是「循环播放一跳一跳」的根因之一；真帧原生连贯播放。
+  if (st.mode === 'clip') {
+    return { rot: 0, dy: 0, sx: 1, sy: 1, k: 1 };
+  }
+  if (qst.act === 'walk') {
+    rot = 0.055 * Math.sin(now / 150);
+    dy = -Math.abs(Math.sin(now / 150)) * 5 * SCALE;
+    if (!qst.loop && t > 2.4) qst = { act: 'idle', t0: now, flip: qst.flip, loop: false };
+  } else if (qst.act === 'fall') {
+    if (t < 0.45) { const u = t / 0.45; rot = 1.32 * u * u; }
+    else if (t < 1.7) { rot = 1.32 + 0.03 * Math.sin(now / 300); }
+    else if (t < 2.15) { const u = (t - 1.7) / 0.45; rot = 1.32 * (1 - u * u); }
+    else { qst = { act: 'idle', t0: now, flip: qst.flip, loop: false }; }
+  } else if (qst.act === 'stumble') {
+    rot = 0.16 * Math.sin(t * 11) * Math.exp(-t * 2.2);
+    if (t > 1.4) qst = { act: 'idle', t0: now, flip: qst.flip, loop: false };
+  } else if (qst.act === 'pat') {
+    const u = Math.min(1, t / 0.55);
+    const s = Math.sin(Math.PI * u);
+    sy = 1 - 0.055 * s; sx = 1 + 0.035 * s;
+    if (t > 0.6) qst = { act: 'idle', t0: now, flip: qst.flip, loop: false };
+  } else if (qst.act === 'happy') {
+    dy = -13 * SCALE * Math.abs(Math.sin(t * 8.5)) * Math.exp(-t * 1.6);
+    if (t > 1.6 && !qst.loop) qst = { act: 'idle', t0: now, flip: qst.flip, loop: false };
+  }
+  return { rot: qz(rot, 0.0087), dy: qz(dy, 0.5), sx: qz(sx, 0.002), sy: qz(sy, 0.002), k: qz(k, 0.002) };
+}
+
+// 施加变换：绕立足点旋转/压扁/弹跳，全部等比或近似等比，不拉伸素材
+function qqTransform(r, p) {
+  ctx.translate(r.footX, r.footY);
+  if (qst.flip) ctx.scale(-1, 1);
+  ctx.rotate(p.rot);
+  ctx.scale(p.sx * p.k, p.sy * p.k);
+  ctx.translate(-r.footX, -r.footY + p.dy);
+}
+
+
+
+// 表情切换：立绘五官换情绪脸（与立绘同尺寸同锚点），ms 后恢复；眨眼也走这里
+let faceName = null, faceTimer = null, faceTransTimer = null, faceRestoreTimer = null, faceToken = 0;
+async function ensureFace(name) {
+  const key = 'face:' + name;
+  if (imgCache.has(key)) return imgCache.get(key);
+  const im = await loadImage(assetUrl('face', null, name));
+  imgCache.set(key, im);
+  return im;
+}
+function setFace(name, ms) {
+  if (!G || G.skin !== 'qianqian' || !name) return;
+  const token = ++faceToken;
+  Promise.all([ensureFace(name), ensureFace('blink')]).then(() => {
+    if (token !== faceToken) return;
+    if (faceTimer) clearTimeout(faceTimer);
+    if (faceTransTimer) clearTimeout(faceTransTimer);
+    if (faceRestoreTimer) clearTimeout(faceRestoreTimer);
+    // 自然换脸：闭眼一瞬作遮罩，睁眼时已是新表情；恢复也经闭眼，杜绝"啪"的贴纸感
+    if (name === 'blink') {
+      faceName = 'blink';
+      log('qq face blink ' + ms + 'ms');
+      if (ms > 0) faceTimer = setTimeout(() => { if (token === faceToken) faceName = null; }, ms);
+      return;
+    }
+    faceName = 'blink';
+    log('qq face ' + name + ' ' + ms + 'ms (blink mask)');
+    faceTransTimer = setTimeout(() => { if (token === faceToken) faceName = name; }, 120);
+    if (ms > 0) faceTimer = setTimeout(() => {
+      if (token !== faceToken) return;
+      faceName = 'blink';
+      faceRestoreTimer = setTimeout(() => { if (token === faceToken) faceName = null; }, 120);
+    }, ms);
+  }).catch(() => {});
+}
+if (A.onFace) A.onFace(m => setFace(m && m.name, Number(m && m.ms) || 2600));
+
+function applyState(next) {
+  const old = st;
+  st = next;
+  clip = null;
+  // 离开某帧动作时逐出其缓存（常驻循环除外），内存只留当前所需
+  if (old && old.mode === 'clip' && old.name !== next.name && !CLIP_KEEP[old.name]) {
+    imgCache.delete('clip:' + old.name);
+    // 同好拼贴整图解码后体积大：离开即逐出，只常驻待机拼贴
+    if (G && G.skin === 'qwenpet' && old.name !== (G.idleName || '待机呼吸休闲')) imgCache.delete('sheet:' + old.name);
+    // 千千半尺寸拼贴全常驻（31序列总量约65MB）：第二次播放零加载零解码，根除「演完再演特别卡」
+  }
+}
+
+/**
+ * 切换显示。
+ * @param {object} m {action, loop, flip, holdLast, breath, pose}
+ *   action: 'idle' | 动作名(idle_to_milktea/run_loop/overtime_block/bookkeeping/umbrella)
+ *   pose:   直接定格某张静态图（'idle'|'milktea'|'block_pose'|'umbrella'|'bookkeeping'）
+ */
+async function setState(m, onStart) {
+  const action = m && m.action;
+  const pose = m && m.pose;
+
+  // 几何未就绪（主进程还没下发 geometry）时，记住最后一个请求，待就绪后重放，
+  // 避免多只同屏创建时出现「reading 'images' of null」。
+  if (!G) { pendingAction = m; return; }
+
+  // 千千皮肤：身体永远是同一张全身立绘，动作靠程序化变换演出，避免半身/全身跳变
+  if (G.skin === 'qianqian') {
+    try {
+      await ensureImage('idle');
+      // 真帧动作：开播时同步语音并通知主进程从此刻重计时（首次拼贴加载不占演出时长）
+      const isQqClip = !!(m && m.action && m.action !== 'idle' && !m.pose && G.clips && G.clips[m.action]);
+      await setStateQq(m, isQqClip ? () => {
+        if (m.audio) playAudio(m.audio, m.audioOffset);
+        if (A.notifyClipStart) A.notifyClipStart(m.action);
+        if (onStart) onStart();
+      } : onStart);
+      if (m && m.audio && !isQqClip) playAudio(m.audio, m.audioOffset);
+    } catch (e) { log('千千立绘加载失败: ' + e.message); if (onStart) onStart(); }
+    return;
+  }
+
+  // 同好动作包：单张拼贴整图一次加载，drawImage 裁帧（免逐帧解码，治掉帧）
+  if (G.skin === 'qwenpet') {
+    // 未翻译的 idle 等名字归一到真实拼贴名，否则同名去重永远判失败→反复重启
+    const raw = (m && m.action) || G.idleName || '待机呼吸休闲';
+    const act = G.clips[raw] ? raw : (G.idleName || '待机呼吸休闲');
+    const spec = G.clips[act];
+    if (!spec) { log('qwenpet 未知动作: ' + act); return; }
+    const wantLoop = m.loop !== undefined ? !!m.loop : true;
+    if (st.mode === 'clip' && st.name === act && clip && !clip.done && wantLoop && !m.startFrame) {
+      st.flip = !!m.flip;
+      if (onStart) onStart();
+      return;
+    }
+    try {
+      const sheet = await ensureSheet(act);
+      applyState({ mode: 'clip', name: act, breath: false, flip: !!m.flip });
+      clip = { sheet, fw: spec.fw, fh: spec.fh, cols: spec.cols, count: spec.count, fps: spec.fps || 12,
+               i: 0, t0: performance.now(), loop: wantLoop, holdLast: !!m.holdLast, done: false };
+      log('qwenpet sheet ' + act + ' ' + spec.count + '帧 fps' + spec.fps);
+      if (onStart) onStart();
+    } catch (e) { log('qwenpet 拼贴加载失败 ' + act + ': ' + e.message); if (onStart) onStart(); }
+    return;
+  }
+
+  if (pose) {
+    if (!G.images[pose]) { log('未知 pose: ' + pose); return; }
+    try {
+      await ensureImage(pose);
+      applyState({ mode: 'image', name: pose, breath: !!m.breath, flip: !!m.flip });
+    } catch (e) { log('pose 加载失败: ' + e.message); }
+    return;
+  }
+
+  if (!action || action === 'idle') {
+    try {
+      await ensureImage('idle');
+      applyState({ mode: 'image', name: 'idle', breath: m.breath !== false, flip: false });
+    } catch (e) { log('idle 加载失败: ' + e.message); }
+    return;
+  }
+
+  if (!G.clips[action]) { log('未知 action: ' + action); return; }
+  const spec = G.clips[action];
+  const wantLoop = m.loop !== undefined ? !!m.loop : !!spec.loop;
+  const wantHold = m.holdLast !== undefined ? !!m.holdLast : !!spec.holdLast;
+  try {
+    const frames = await ensureClip(action);
+    if (!frames.length) { log('动作无帧: ' + action); return; }
+    // 加载期间可能已被更新的状态覆盖：若当前状态已指向别处则放弃本次
+    if (pending && pending !== action) return;
+    // 同一个循环动画被重复下发（如拖拽时每个 move 事件都下发 run_loop）时，
+    // 保持当前帧继续播放，只更新镜像方向；否则 clip 每次重建、动画倒回起始帧，
+    // 画面表现为「每帧跳回第一步」的闪烁。startFrame 非 0 时仍需重建以跳过静止段。
+    const sf0 = Math.floor(Number(m.startFrame) || 0);
+    if (clip && !clip.done && st.mode === 'clip' && st.name === action && wantLoop && sf0 === 0) {
+      if (st.flip !== !!m.flip) st = { mode: 'clip', name: action, breath: false, flip: !!m.flip };
+      if (onStart) onStart();
+      return;
+    }
+    applyState({ mode: 'clip', name: action, breath: false, flip: !!m.flip });
+    // startFrame：从第几帧开始播（跳过素材开头的静止段）
+    const sf = Math.max(0, Math.min(frames.length - 1, Math.floor(Number(m.startFrame) || 0)));
+    const fpsv = spec.fps || 12;
+    clip = { frames, fps: fpsv, i: sf, t0: performance.now() - sf * (1000 / fpsv), loop: wantLoop, holdLast: wantHold, done: false };
+    if (onStart) onStart();
+  } catch (e) { log('动作加载失败 ' + action + ': ' + e.message); if (onStart) onStart(); }
+}
+
+// ================= 绘制 =================
+function resizeCanvas() {
+  dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));   // 上限2：更高DPR光栅化开销翻倍而肉眼无差
+  const w = Math.max(1, Math.round(window.innerWidth * dpr));
+  const h = Math.max(1, Math.round(window.innerHeight * dpr));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+}
+
+/** 当前素材的绘制矩形（窗口坐标，DIP）。等比：宽高同乘 SCALE。 */
+function drawRectFor(spec) {
+  const footX = G.foot.x * SCALE;
+  const footY = G.foot.y * SCALE;
+  const dw = spec.w * SCALE;
+  const dh = spec.h * SCALE;
+  return { dx: footX - spec.ax * SCALE, dy: footY - spec.ay * SCALE, dw, dh, footX, footY };
+}
+
+// ================= 灵魂配饰（已按用户拍板全部停用） =================
+// 折扇、香包叠绘均已取消：立绘自带的腰饰保留，不再外挂任何配饰。
+// 叠绘管线保留但挂点表为空 → drawProps 直接返回，零开销。
+const PROP_ANCHORS = {};
+function propAngles(now) {
+  return {
+    fan: Math.round(5 * Math.sin(now / 2600 * Math.PI * 2) / 0.5) * 0.5,
+    sachet: Math.round(4 * Math.sin(now / 3400 * Math.PI * 2 + 1.1) / 0.5) * 0.5
+  };
+}
+function ensureProp(file) {
+  const key = 'prop:' + file;
+  if (imgCache.has(key)) return imgCache.get(key);
+  const p = loadImage('assets/qianqian/props/' + file);
+  imgCache.set(key, p);
+  p.catch(() => { if (imgCache.get(key) === p) imgCache.delete(key); });
+  return p;
+}
+function drawProps(r, spec, now, ang) {
+  const table = PROP_ANCHORS[st.name];
+  if (!table || !spec.srcW || !spec.srcH) return;
+  // 源像素 → 窗口像素：拼贴裁帧时源是小帧（clip.fw），不是整帧 srcW，否则挂点偏一半
+  const srcRefW = (st.mode === 'clip' && clip && clip.sheet && clip.fw) ? clip.fw : spec.srcW;
+  const s = (spec.w / srcRefW) * SCALE;
+  if (table.fan) {
+    const f = table.fan;
+    const im = imgCache.get('prop:' + (f.closed ? 'fan_closed.png' : 'fan.png'));
+    if (im && im.then === undefined && im.naturalWidth) {
+      const k = f.k || 1;
+      const px = r.dx + f.cx * s, py = r.dy + f.cy * s;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(ang.fan * Math.PI / 180);
+      ctx.drawImage(im, (f.ax - f.cx) * s * k, (f.ay - f.cy) * s * k, im.naturalWidth * s * k, im.naturalHeight * s * k);
+      ctx.restore();
+    } else if (im && im.then) { im.then(img => { imgCache.set('prop:' + (f.closed ? 'fan_closed.png' : 'fan.png'), img); lastSig = null; }).catch(() => {}); }
+    else if (!im) { ensureProp(f.closed ? 'fan_closed.png' : 'fan.png').then(img => { imgCache.set('prop:' + (f.closed ? 'fan_closed.png' : 'fan.png'), img); lastSig = null; }).catch(() => {}); }
+  }
+  if (table.sachet) {
+    const f = table.sachet;
+    const im = imgCache.get('prop:sachet.png');
+    if (im && im.then === undefined && im.naturalWidth) {
+      const px = r.dx + f.cx * s, py = r.dy + f.cy * s;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(ang.sachet * Math.PI / 180);
+      ctx.drawImage(im, (f.ax - f.cx) * s, (f.ay - f.cy) * s, im.naturalWidth * s, im.naturalHeight * s);
+      ctx.restore();
+    } else if (im && im.then) { im.then(img => { imgCache.set('prop:sachet.png', img); lastSig = null; }).catch(() => {}); }
+    else if (!im) { ensureProp('sachet.png').then(img => { imgCache.set('prop:sachet.png', img); lastSig = null; }).catch(() => {}); }
+  }
+}
+
+let breathT0 = performance.now();
+let reportedFor = '';   // 去重：同一状态只报告一次绘制矩形
+let lastDraw = null;    // 最近一次绘制矩形（含源图/绘制比例），供自检核验等比缩放
+let lastSig = null;     // 上一次画面签名：未变则跳过重绘（帧号/变换量化后比较）
+
+function draw(now) {
+  if (!G) return;
+  resizeCanvas();
+
+  let img = null, spec = null;
+
+  if (st.mode === 'image') {
+    img = imgCache.get('img:' + st.name);
+    spec = G.images[st.name];
+  } else if (st.mode === 'clip' && clip) {
+    const elapsed = now - clip.t0;
+    const frameMs = 1000 / (clip.fps || 12);
+    let idx = Math.floor(elapsed / frameMs);
+    const total = clip.count || clip.frames.length;
+    // 循环区间（躺姿安睡段）：只在 [a,b] 内往返播，区间外帧不参与循环，
+    // 根除「躺着一会儿睁眼一会儿闭眼」的频繁切换感；不加帧不改帧率。
+    const lr = clip.loopRange;
+    const lo = lr ? Math.max(0, Math.min(total - 1, lr[0] | 0)) : 0;
+    const hi = lr ? Math.max(lo, Math.min(total - 1, lr[1] | 0)) : total - 1;
+    const len = hi - lo + 1;
+    if (idx >= total || (lr && idx > hi)) {
+      if (clip.loop) {
+        // 待机往返播（pingpong）：首尾帧天然衔接，根除循环接缝跳变（不加一帧素材）
+        if (((st.name === 'idle' && G.skin === 'qianqian') || clip.pingpong || lr) && len > 2) {
+          const cyc = 2 * len - 2;
+          const c = (idx - lo) % cyc;
+          idx = lo + (c < len ? c : cyc - c);
+        } else idx = lo + ((idx - lo) % len);
+      } else if (clip.pingpong && clip.playMs > 0 && elapsed < clip.playMs && total > 2) {
+        // 一次性动作的「往返加长演出」（点击摸头）：正放→倒放天然衔接，
+        // 播满主进程给的时长才定格末帧，由回待机定时器收尾。不加帧不改帧率。
+        const cyc = 2 * total - 2;
+        const c = idx % cyc;
+        idx = c < total ? c : cyc - c;
+      } else { idx = total - 1; clip.done = true; }
+    }
+    clip.i = idx;
+    img = clip.sheet || clip.frames[idx];
+    spec = G.clips[st.name];
+    // 表情不在真帧上叠脸层（高帧率下逐帧切换会闪烁）：情绪脸走立绘模式整张替换，
+    // 真帧循环自带呼吸/眨眼等生命感，保持原生帧连贯播放。
+  }
+
+  if (!img || !spec) return;
+  const r = drawRectFor(spec);
+
+  // 千千：先纯计算变换参数；画面签名未变直接跳过重绘（不清屏不画，治空转卡顿）
+  let params = null;
+  let pa = null;   // 配饰摇角：声明在块外，叠绘调用点要用（块内 const 会每帧抛引用错误）
+  if (G.skin === 'qianqian') {
+    // 表情切换：立绘模式下用情绪脸替换整张立绘（同尺寸同锚点）
+    if (faceName && st.mode === 'image') {
+      const fi = imgCache.get('face:' + faceName);
+      if (fi) img = fi;
+    }
+    params = qqParams(now);
+    pa = propAngles(now);
+    const sig = [st.mode, st.name, clip ? clip.i : -1, faceName || '', st.flip ? 1 : 0,
+      SCALE, dpr, cv.width, cv.height,
+      params.k.toFixed(3), params.rot.toFixed(3), params.dy.toFixed(1),
+      params.sx.toFixed(3), params.sy.toFixed(3), pa.fan, pa.sachet].join('|');
+    if (sig === lastSig) return;
+    lastSig = sig;
+  } else if (G.skin === 'qwenpet') {
+    const sig = [st.mode, st.name, clip ? clip.i : -1, st.flip ? 1 : 0, SCALE, dpr, cv.width, cv.height].join('|');
+    if (sig === lastSig) return;
+    lastSig = sig;
+  } else {
+    lastSig = null;
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'medium';   // high 档缩放绘制贵数倍，medium 肉眼无差
+  ctx.save();
+
+  // 千千皮肤：程序化生命感变换（呼吸/走路/跌倒/踉跄/摸头/弹跳）
+  if (G.skin === 'qianqian') {
+    qqTransform(r, params);
+    const useSheet = !!(clip && clip.sheet && st.mode === 'clip');
+    if (useSheet) {
+      // 拼贴裁帧：源矩形取第 i 格（含格间留白），整图只解码一次，零逐帧纹理
+      const sx = (clip.i % clip.cols) * (clip.fw + clip.pad);
+      const sy = Math.floor(clip.i / clip.cols) * (clip.fh + clip.pad);
+      ctx.drawImage(img, sx, sy, clip.fw, clip.fh, r.dx, r.dy, r.dw, r.dh);
+    } else {
+      ctx.drawImage(img, r.dx, r.dy, r.dw, r.dh);
+    }
+    drawProps(r, spec, now, pa);   // 灵魂配饰：折扇轻摇 + 香包微摆（同变换内叠绘）
+    ctx.restore();
+    const srcW = useSheet ? clip.fw : img.naturalWidth;
+    const srcH = useSheet ? clip.fh : img.naturalHeight;
+    lastDraw = {
+      srcW, srcH,
+      dstW: r.dw, dstH: r.dh,
+      ratioSrc: srcW / srcH,
+      ratioDst: r.dw / r.dh,
+      dx: r.dx, dy: r.dy, footX: r.footX, footY: r.footY
+    };
+    return;
+  }
+
+  // 呼吸：绕立足点做「等比」缩放起伏（宽高同乘 k），脚底不动、标志不变形。
+  if (st.breath) {
+    const period = 3400;                                  // 一次呼吸 3.4 秒
+    const amp = 0.018;                                    // 起伏幅度 1.8%
+    const ph = ((now - breathT0) % period) / period;      // 0..1
+    const k = 1 + amp * (0.5 - 0.5 * Math.cos(ph * Math.PI * 2));  // 平滑 1 → 1+amp → 1
+    ctx.translate(r.footX, r.footY);
+    ctx.scale(k, k);
+    ctx.translate(-r.footX, -r.footY);
+  }
+
+  // 往左跑：绕立足点竖轴水平翻转（镜像，不改变比例）
+  if (st.flip) {
+    ctx.translate(r.footX, 0);
+    ctx.scale(-1, 1);
+    ctx.translate(-r.footX, 0);
+  }
+
+  if (clip && clip.sheet) {
+    // 拼贴裁帧：源矩形取第 i 格，整图只解码一次
+    const sx = (clip.i % clip.cols) * (clip.fw + (clip.pad || 0));
+    const sy = Math.floor(clip.i / clip.cols) * (clip.fh + (clip.pad || 0));
+    ctx.drawImage(img, sx, sy, clip.fw, clip.fh, r.dx, r.dy, r.dw, r.dh);
+  } else {
+    ctx.drawImage(img, r.dx, r.dy, r.dw, r.dh);
+  }
+  ctx.restore();
+
+  // 记录本次绘制矩形，供自检核验「等比缩放」。
+  // 正确的不拉伸判据 = 绘制矩形宽高比(ratioDst) 必须等于 源图宽高比(ratioSrc)；
+  // 注意不能用「内容包围盒比例」判拉伸——那会随姿势变化（大字姿势本就比待机宽）。
+  const srcW = (clip && clip.sheet) ? clip.fw : img.naturalWidth;
+  const srcH = (clip && clip.sheet) ? clip.fh : img.naturalHeight;
+  lastDraw = {
+    srcW, srcH,
+    dstW: r.dw, dstH: r.dh,
+    ratioSrc: srcW / srcH,
+    ratioDst: r.dw / r.dh,
+    dx: r.dx, dy: r.dy, footX: r.footX, footY: r.footY
+  };
+
+  // 每切换一次状态只报告一次实际绘制矩形
+  if (!reportedFor || reportedFor !== st.name + '|' + st.mode + '|' + (clip ? clip.i === 0 : 'img') + '|' + st.flip) {
+    reportedFor = st.name + '|' + st.mode + '|' + (clip ? clip.i === 0 : 'img') + '|' + st.flip;
+    log('draw ' + st.mode + ':' + st.name +
+      ' src=' + img.naturalWidth + 'x' + img.naturalHeight +
+      ' dst=' + r.dw + 'x' + r.dh +
+      ' at=' + r.dx.toFixed(1) + ',' + r.dy.toFixed(1) +
+      ' foot=' + r.footX.toFixed(1) + ',' + r.footY.toFixed(1) +
+      ' ratioSrc=' + lastDraw.ratioSrc.toFixed(4) +
+      ' ratioDst=' + lastDraw.ratioDst.toFixed(4) +
+      ' frame=' + (clip ? clip.i : '-'));
+  }
+}
+
+// 帧率自检：rAF 回调速率 + 最大帧间隔，每 2 秒上报（卡顿=间隔尖峰/速率骤降）
+let fpsCount = 0, fpsT0 = 0, fpsLast = 0, fpsMaxGap = 0;
+function loop(now) {
+  try { draw(now); } catch (e) { log('draw error: ' + e.message); }
+  if (!fpsT0) { fpsT0 = now; fpsLast = now; }
+  fpsCount++;
+  const gap = now - fpsLast; fpsLast = now;
+  if (gap > fpsMaxGap) fpsMaxGap = gap;
+  if (now - fpsT0 >= 2000) {
+    const fps = Math.round(fpsCount * 1000 / (now - fpsT0));
+    if (A.notifyFps) A.notifyFps(fps);
+    if (fpsMaxGap > 120) log('jank maxGap=' + Math.round(fpsMaxGap) + 'ms fps=' + fps);
+    fpsCount = 0; fpsT0 = now; fpsMaxGap = 0;
+  }
+  requestAnimationFrame(loop);
+}
+
+// ================= 与主进程通信 =================
+let logCount = 0;
+function log(msg) {
+  if (logCount++ < 400) console.log('DAISJ ' + msg);
+}
+
+A.onAction(async (m) => {
+  log('action=' + JSON.stringify(m));
+  // 音频必须和动作第一帧同时开始（口型对得上）：首次播放要先加载帧，
+  // 所以等帧就绪、真正开始播的那一刻再放声音，并通知主进程从这一刻开始计时。
+  const isClip = !!(m && m.action && m.action !== 'idle' && !m.pose && G && (G.skin === 'qwenpet' || G.skin !== 'qianqian'));
+  if (m.audio && !isClip) playAudio(m.audio, m.audioOffset);
+  await setState(m, isClip ? () => {
+    if (m.audio) playAudio(m.audio, m.audioOffset);
+    if (A.notifyClipStart) A.notifyClipStart(m.action);
+  } : null);
+});
+
+// ================= 台词音频 =================
+// 素材包 audio/*.mp3 与对应动作同时开始播放。音量跟随设置（0-100）。
+const au = document.getElementById('au');
+let VOLUME = 0.7;
+function playAudio(name, offset) {
+  if (G && G.skin === 'qwenpet') {
+    // 同好包音画同步：动作自带 m4a 音轨，与第一帧同时起播
+    try {
+      au.pause();
+      au.src = 'assets/qwenpet/audio/' + encodeURIComponent(name) + '.m4a';
+      au.volume = Math.max(0, Math.min(1, VOLUME));
+      au.currentTime = 0;
+      const p = au.play();
+      if (p && p.then) p.then(() => log('qwenpet audio ' + name)).catch(e => log('qwenpet audio play 失败 ' + name + ': ' + e.message));
+    } catch (e) { log('qwenpet audio error: ' + e.message); }
+    return;
+  }
+  // 千千旧 6 条 mp3 已删除：语音一律走心海实时合成（onSpeak 通道），这里静默跳过避免重复
+}
+function stopAudio() { try { au.pause(); } catch (_) {} }
+
+// 实时语音：主进程合成好 wav 后推 file:// 绝对路径过来，直接占用人声通道播放。
+// 长句被切成多段先后送达：正在播时后续段排队，播完一段自动接下一段（串播不叠音）。
+const speakQueue = [];
+function speakNext() {
+  const m = speakQueue.shift();
+  if (!m) return;
+  try {
+    au.src = m.src;
+    au.volume = Math.max(0, Math.min(1, VOLUME));
+    const p = au.play();
+    if (p && p.then) p.then(() => log('speak 播放 ' + (m.name || ''))).catch(e => { log('speak play 失败: ' + e.message); speakNext(); });
+  } catch (e) { log('speak error: ' + e.message); speakNext(); }
+}
+au.addEventListener('ended', () => { if (speakQueue.length) speakNext(); });
+if (A.onSpeak) A.onSpeak((m) => {
+  if (!m || !m.src) return;
+  const busy = !au.paused && !au.ended && au.src;
+  if (busy) {
+    if (speakQueue.length >= 8) speakQueue.shift();   // 防积压：最多排 8 段
+    speakQueue.push(m);
+    return;
+  }
+  speakQueue.length = 0;
+  speakQueue.push(m);
+  speakNext();
+});
+
+A.onVolume((v) => {
+  VOLUME = Math.max(0, Math.min(100, Number(v))) / 100;
+  au.volume = VOLUME;
+  log('volume=' + VOLUME);
+});
+
+A.onScale((s) => {
+  SCALE = Number(s) || 1;
+  log('scale=' + SCALE);
+});
+
+A.onGeometry((g) => {
+  G = g;
+  SCALE = g.scale || 1;
+  log('geometry base=' + G.base.w + 'x' + G.base.h + ' foot=' + G.foot.x + ',' + G.foot.y + ' walkfiles=' + ((G.clips && G.clips.walk && G.clips.walk.files) ? G.clips.walk.files.length : 'none'));
+  // 重放几何就绪前排队的动作（没有则默认待机），然后启动绘制循环
+  const first = pendingAction || { action: 'idle' };
+  pendingAction = null;
+  setState(first).then(() => {
+    requestAnimationFrame(loop);
+    // 空闲时预载拦截要用的动作，到点能立刻跑起来，不卡顿
+    setTimeout(async () => {
+      // 主桌宠（1 号）负责送奶茶/记账/递伞/任务提醒，把这些动作也预载好，点了立刻动
+      // 只预载常驻两循环；其余动作按需加载、播完逐出（内存限量治卡）
+      if (G.skin === 'qwenpet') {
+        try { await ensureSheet(G.idleName || '待机呼吸休闲'); } catch {}
+      } else {
+      const list = G.skin === 'qianqian' ? ['idle', 'walk', 'pat_wind'] : ['run_loop', 'overtime_block'];
+      if (G.skin !== 'qianqian' && String(new URLSearchParams(location.search).get('id')) === '1') list.push('bookkeeping', 'idle_to_milktea', 'umbrella', 'task_done', 'task_help');
+      for (const n of list) { try { if (G.clips[n]) { if (G.clips[n].sheet) await ensureSheet(n); else await ensureClip(n); } } catch {} }
+      try { if (G.images.block_pose) await ensureImage('block_pose'); } catch {}
+      if (G.skin === 'qianqian' && G.faces) for (const f of G.faces) { try { await ensureFace(f); } catch {} }
+      }
+    }, 1500);
+  });
+});
+
+window.addEventListener('resize', resizeCanvas);
+
+// ================= 自检接口（端到端测试用） =================
+// 直接读取 canvas 的真实像素，回答三个问题：
+//   1) 画面上确实有东西（非透明像素数）；
+//   2) 人物内容包围盒的位置/大小是否符合「脚底锚点对齐 + 等比归一到 480px」；
+//   3) 当前处于哪个动作/姿势、第几帧。
+// 生产环境不会被调用，仅供测试核验，不编造结果。
+window.__daisjStats = function () {
+  const w = cv.width, h = cv.height;
+  if (!w || !h || !G) return { ready: false };
+  let data;
+  try { data = ctx.getImageData(0, 0, w, h).data; } catch (e) { return { ready: false, error: e.message }; }
+  let count = 0, minX = w, minY = h, maxX = -1, maxY = -1;
+  for (let y = 0; y < h; y++) {
+    const row = y * w * 4;
+    for (let x = 0; x < w; x++) {
+      if (data[row + x * 4 + 3] > 8) {
+        count++;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  const stLabel = (G.skin === 'qwenpet') ? ('qwenpet:' + st.name + '#' + (clip ? clip.i : -1))
+    : (G.skin === 'qianqian') ? ('qq:' + qst.act + (faceName ? '+' + faceName : '') + (st.mode === 'clip' ? '#' + (clip ? clip.i : -1) : '')) : (st.mode + ':' + st.name);
+  if (maxX < 0) return { ready: true, painted: false, state: stLabel };
+  // 设备像素 → DIP，便于和几何参数直接比对
+  const r = k => Math.round(k / dpr * 100) / 100;
+  return {
+    ready: true, painted: true,
+    state: stLabel,
+    flip: !!st.flip, breath: !!st.breath,
+    frame: clip ? clip.i : -1,
+    frameDone: clip ? !!clip.done : null,
+    opaquePixels: count,
+    // 实测内容包围盒（DIP，相对窗口左上角）
+    bbox: { x: r(minX), y: r(minY), w: r(maxX - minX + 1), h: r(maxY - minY + 1) },
+    // 实测脚底中心点（内容底边中点）
+    foot: { x: r((minX + maxX) / 2), y: r(maxY) },
+    // 绘制矩形的源图比例 vs 绘制比例：两者一致即证明未被拉伸（正确的不变形判据）
+    draw: lastDraw ? {
+      srcW: lastDraw.srcW, srcH: lastDraw.srcH, dstW: lastDraw.dstW, dstH: lastDraw.dstH,
+      ratioSrc: Math.round(lastDraw.ratioSrc * 10000) / 10000,
+      ratioDst: Math.round(lastDraw.ratioDst * 10000) / 10000
+    } : null,
+    expected: { foot: G.foot, base: G.base, scale: SCALE, charHeight: G.charHeight },
+    win: {
+      innerWidth: window.innerWidth, innerHeight: window.innerHeight,
+      dpr: window.devicePixelRatio,
+      canvasAttrW: cv.width, canvasAttrH: cv.height,
+      canvasCssW: cv.clientWidth, canvasCssH: cv.clientHeight,
+      bodyScrollW: document.body.scrollWidth, bodyScrollH: document.body.scrollHeight,
+      docScrollW: document.documentElement.scrollWidth, docScrollH: document.documentElement.scrollHeight
+    },
+    audio: { src: (au.currentSrc || '').split('/').pop(), paused: au.paused, t: Math.round(au.currentTime * 100) / 100, volume: au.volume }
+  };
+};
+
+// ================= 输入：拖动 / 甩出 / 点击 / 右键菜单 =================
+// 渲染层只上报按下/移动/抬起（带屏幕坐标），点击判定、拖拽阈值、抛掷速度全在主进程完成。
+// pointer + mouse 双通道：远控或合成输入可能只发其中一种，用 down 标志去重。
+let down = false, lastSent = 0, lastSX = null, lastSY = null;
+
+function sendPress(e) {
+  if (down) return;
+  down = true;
+  lastSX = e.screenX; lastSY = e.screenY;
+  document.body.classList.add('drag');
+  A.notifyPress(e.clientX, e.clientY, e.screenX, e.screenY);
+}
+function sendMove(e) {
+  if (!down) return;
+  lastSX = e.screenX; lastSY = e.screenY;
+  const now = Date.now();
+  if (now - lastSent < 30) return;    // ~33Hz 限流
+  lastSent = now;
+  A.notifyMove(e.screenX, e.screenY);
+}
+function sendUp(e) {
+  if (!down) return;
+  down = false;
+  if (e && Number.isFinite(e.screenX)) { lastSX = e.screenX; lastSY = e.screenY; }
+  document.body.classList.remove('drag');
+  A.notifyUp(lastSX, lastSY);
+}
+
+// 文件拖放丢垃圾：取路径在预载层（原始 File 世界），这里只做视觉复位
+document.addEventListener('drop', () => {
+  if (down) { down = false; document.body.classList.remove('drag'); }
+});
+
+// 悬停摸头：鼠标停在头上 0.65 秒触发风吹式摸头；只要一直悬停，每 8 秒自动再播一遍（间隔循环）
+let hoverTimer = null, hoverCool = 0, hoverActive = false;
+function hoverCancel() { hoverActive = false; if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = null; } }
+function hoverTick() {
+  hoverTimer = null;
+  if (!hoverActive) return;
+  const now = Date.now();
+  if (now >= hoverCool) {
+    hoverCool = now + 8000;
+    if (A.notifyHoverHead) A.notifyHoverHead();
+    hoverTimer = setTimeout(hoverTick, 8000);   // 悬停期间按间隔循环重发
+  } else {
+    hoverTimer = setTimeout(hoverTick, hoverCool - now);
+  }
+}
+document.addEventListener('mousemove', e => {
+  if (down) { hoverCancel(); return; }
+  const headZone = e.clientY < window.innerHeight * 0.34 && e.clientX > window.innerWidth * 0.2 && e.clientX < window.innerWidth * 0.8;
+  if (headZone) {
+    if (!hoverActive) { hoverActive = true; hoverTimer = setTimeout(hoverTick, 650); }
+  } else hoverCancel();
+});
+document.addEventListener('mouseleave', hoverCancel);
+
+document.addEventListener('contextmenu', e => { e.preventDefault(); });
+// 滚轮缩放：向上变大、向下变小（主进程限定 20%~150%）
+let wheelAcc = 0, wheelLast = 0;
+document.addEventListener('wheel', e => {
+  e.preventDefault();
+  wheelAcc += e.deltaY;
+  const now = Date.now();
+  if (Math.abs(wheelAcc) >= 40 || now - wheelLast > 120) { A.notifyWheel(wheelAcc); wheelAcc = 0; wheelLast = now; }
+}, { passive: false });
+
+document.addEventListener('pointerdown', e => {
+  hoverCancel();   // 点击/拖拽开始即结束悬停会话
+  if (e.button === 2) { A.notifyMenu(e.screenX, e.screenY); return; }   // 右键 → 主进程弹菜单
+  if (e.button !== 0) return;
+  try { document.body.setPointerCapture(e.pointerId); } catch (_) {}
+  sendPress(e);
+});
+document.addEventListener('pointermove', sendMove);
+document.addEventListener('pointerup', sendUp);
+document.addEventListener('pointercancel', sendUp);
+document.addEventListener('mousedown', e => {
+  if (e.button === 2) return;
+  if (e.button !== 0) return;
+  sendPress(e);
+});
+document.addEventListener('mousemove', sendMove);
+document.addEventListener('mouseup', sendUp);
+window.addEventListener('blur', () => {
+  if (down) { down = false; document.body.classList.remove('drag'); A.notifyUp(); log('blur reset'); }
+});
+</script>
+</body>
+</html>

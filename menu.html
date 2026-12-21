@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>大小姐菜单</title>
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  body { font: 13px/30px "Microsoft YaHei", "Segoe UI", sans-serif; color: #ececf2; user-select: none; -webkit-user-select: none; }
+  #panel {
+    margin: 0; padding: 6px 0; box-sizing: border-box;
+    background: rgba(26, 26, 34, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 10px;
+    max-height: 100vh; overflow-y: auto; overflow-x: hidden;
+  }
+  #panel::-webkit-scrollbar { width: 6px; }
+  #panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 3px; }
+  .row { height: 30px; line-height: 30px; padding: 0 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .row:hover { background: rgba(120, 150, 255, 0.22); }
+  .row.parent { display: flex; align-items: center; justify-content: space-between; }
+  .row.parent .arrow { font-size: 10px; opacity: 0.65; margin-left: 8px; }
+  .row.child { padding-left: 30px; font-size: 12.5px; color: #c9c9d6; }
+  .row.child:hover { color: #fff; }
+  .sep { height: 1px; margin: 4px 10px; background: rgba(255, 255, 255, 0.12); }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div id="panel"></div>
+<script>
+'use strict';
+const panel = document.getElementById('panel');
+const api = window.petAPI;
+
+function report() {
+  requestAnimationFrame(() => {
+    const h = Math.ceil(panel.getBoundingClientRect().height) + 2;
+    api.menuResize(h);
+  });
+}
+
+function render(items) {
+  panel.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  for (const it of items || []) {
+    if (it.sep) {
+      const s = document.createElement('div');
+      s.className = 'sep';
+      frag.appendChild(s);
+      continue;
+    }
+    const row = document.createElement('div');
+    row.className = 'row';
+    if (it.children && it.children.length) {
+      row.classList.add('parent');
+      const txt = document.createElement('span');
+      txt.textContent = it.label;
+      txt.style.overflow = 'hidden';
+      txt.style.textOverflow = 'ellipsis';
+      const arrow = document.createElement('span');
+      arrow.className = 'arrow';
+      arrow.textContent = '▸';
+      row.appendChild(txt);
+      row.appendChild(arrow);
+      const kids = [];
+      for (const c of it.children) {
+        const kr = document.createElement('div');
+        kr.className = 'row child hidden';
+        kr.textContent = c.label;
+        kr.title = c.label;
+        kr.addEventListener('click', () => api.menuAct(c.id));
+        kids.push(kr);
+      }
+      row.addEventListener('click', () => {
+        const open = kids[0].classList.contains('hidden');
+        for (const kr of kids) kr.classList.toggle('hidden', !open);
+        arrow.textContent = open ? '▾' : '▸';
+        report();
+      });
+      frag.appendChild(row);
+      for (const kr of kids) frag.appendChild(kr);
+    } else {
+      row.textContent = it.label;
+      row.title = it.label;
+      row.addEventListener('click', () => api.menuAct(it.id));
+      frag.appendChild(row);
+    }
+  }
+  panel.appendChild(frag);
+  report();
+}
+
+api.onMenuShow(m => render(m && m.items));
+window.addEventListener('keydown', e => { if (e.key === 'Escape') api.menuAct('__close'); });
+api.menuReady();
+</script>
+</body>
+</html>
