@@ -1,5 +1,6 @@
-# 千问大小姐桌宠（电脑版 · 与千问实时联动）
-
+# 千问大小姐桌宠2.0（电脑版 · 与千问实时联动）
+基于 @白白火锅不吃辣 ![running](https://www.bilibili.com/video/BV1YG1WzHEyY/?spm_id_from=333.337.search-card.all.click&vd_source=355269ab93c2a38921bb3242765ef7f3) 的开源项目
+![running](https://github.com/baibaihuoguo/qwen-dxj-pet)二改后的作品，全套也依旧开源
 把千问大小姐请到电脑桌面上，并和你的 **千问工作助理** 实时打通：你在千问里说一句记账、查天气、提醒下班，或者千问后台任务跑完/卡住，桌面上的大小姐就会同步掏小本子吐槽、递伞、大字拦屏、欢呼或求救。
 
 ---
